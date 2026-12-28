@@ -1,0 +1,568 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 787c8f9..6812d8a 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -8,7 +8,7 @@
+     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+     <uses-permission android:name="com.android.vending.BILLING"/>
+     <supports-screens android:largeScreens="true" android:normalScreens="true" android:resizeable="true" android:smallScreens="false"/>
+-    <application android:debuggable="false" android:hardwareAccelerated="false" android:hasCode="true" android:icon="@drawable/icon" android:isGame="true" android:label="@string/app_name" android:largeHeap="true" android:name="com.apportable.app.VerdeApplication" android:theme="@style/FullScreenActivity">
++    <application android:allowAudioPlaybackCapture="true" android:hasFragileUserData="true" android:multiArch="true" android:use32bitAbi="true" android:usesCleartextTraffic="true" android:debuggable="false" android:hardwareAccelerated="false" android:hasCode="true" android:icon="@drawable/icon" android:isGame="true" android:label="@string/app_name" android:largeHeap="true" android:name="com.apportable.app.VerdeApplication" android:theme="@style/FullScreenActivity">
+         <meta-data android:name="android.max_aspect" android:value="2.1"/>
+         <meta-data android:name="android.app.libs" android:value="v cxx System icu CoreFoundation xml2 CommonCrypto Security SystemConfiguration CFNetwork Foundation GraphicsServices CoreGraphics BridgeKit OpenAL gles_apportable pango CoreText CoreAudio AudioFile AudioUnit AudioToolbox NoodleFoundation NoodleCompatibility Application"/>
+         <meta-data android:name="android.app.lib_name" android:value="Application"/>
+@@ -23,25 +23,19 @@
+         <meta-data android:name="apportable.orientation" android:value="portrait"/>
+         <meta-data android:name="apportable.opengles2" android:value="true"/>
+         <meta-data android:name="apportable.opengles.fast_color" android:value="true"/>
+-        <meta-data android:name="apportable.abi_list" android:value="armv7a"/>
++        <meta-data android:name="apportable.abi_list" android:value="armv7a arm64-v8a x86_64"/>
+         <meta-data android:name="com.google.android.gms.version" android:value="@integer/google_play_services_version"/>
+         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize" android:exported="false" android:name="com.google.android.gms.ads.AdActivity" android:theme="@android:style/Theme.Translucent"/>
+         <activity android:excludeFromRecents="true" android:exported="false" android:name="com.google.android.gms.auth.api.signin.internal.SignInHubActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+         <service android:exported="true" android:name="com.google.android.gms.auth.api.signin.RevocationBoundService" android:permission="com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION"/>
+         <activity android:exported="false" android:name="com.google.android.gms.common.api.GoogleApiActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+         <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/app_id"/>
+-        <activity android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale" android:label="@string/app_name" android:launchMode="singleTask" android:name="com.apportable.activity.VerdeActivity" android:screenOrientation="portrait" android:windowSoftInputMode="adjustNothing">
++        <activity android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|density|layoutDirection|colorMode" android:label="@string/app_name" android:launchMode="singleTask" android:name="com.apportable.activity.VerdeActivity" android:windowSoftInputMode="adjustNothing">
+             <intent-filter>
+                 <action android:name="android.intent.action.VIEW"/>
+                 <category android:name="android.intent.category.DEFAULT"/>
+                 <category android:name="android.intent.category.BROWSABLE"/>
+-                <data android:scheme="theblockheads.net/join"/>
+-            </intent-filter>
+-            <intent-filter>
+-                <action android:name="android.intent.action.VIEW"/>
+-                <category android:name="android.intent.category.DEFAULT"/>
+-                <category android:name="android.intent.category.BROWSABLE"/>
+-                <data android:scheme="theblockheads.net/join"/>
++                <data android:scheme="blockheads"/>
+             </intent-filter>
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN"/>
+@@ -55,9 +49,12 @@
+                 <category android:name="android.intent.category.DEFAULT"/>
+                 <category android:name="android.intent.category.BROWSABLE"/>
+                 <data android:host="theblockheads.net" android:scheme="http"/>
++                <data android:host="theblockheads.net" android:scheme="https"/>
+                 <data android:host="blockheads.noodlecake.com" android:scheme="http"/>"
+ </intent-filter>
++            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+         </activity>
++        <activity android:configChanges="density|keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:excludeFromRecents="true" android:exported="false" android:label="@string/export_world" android:name="moyai.ExportActivity" android:process=":export" android:taskAffinity="" android:theme="@android:style/Theme.DeviceDefault.Light.Panel"/>
+         <service android:exported="false" android:name="com.apportable.media.AudioManagerService"/>
+         <service android:name="com.apportable.iap.BillingService"/>
+         <receiver android:name="com.apportable.iap.BillingReceiver">
+diff --git a/apktool.yml b/apktool.yml
+index a01b8d2..df5b605 100644
+--- a/apktool.yml
++++ b/apktool.yml
+@@ -5,7 +5,7 @@ usesFramework:
+   - 1
+ sdkInfo:
+   minSdkVersion: 12
+-  targetSdkVersion: 27
++  targetSdkVersion: 28
+ versionInfo:
+   versionCode: 1564553369
+   versionName: 1.7.6
+diff --git a/res/drawable-anydpi-v26/icon.xml b/res/drawable-anydpi-v26/icon.xml
+new file mode 100644
+index 0000000..3c703ca
+--- /dev/null
++++ b/res/drawable-anydpi-v26/icon.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@android:color/transparent"/>
++    <foreground>
++        <inset android:drawable="@drawable/icon_adaptive" android:inset="16.67%"/>
++    </foreground>
++</adaptive-icon>
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index f6a0282..667b438 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -73,4 +73,5 @@ cannot play video"</string>
+     <string name="time_remaining_notification">%1$s left</string>
+     <string name="app_id">1017146344255</string>
+     <string name="app_name">The Blockheads</string>
++    <string name="export_world">Export world</string>
+ </resources>
+diff --git a/res/xml/shortcuts.xml b/res/xml/shortcuts.xml
+new file mode 100644
+index 0000000..c2d9c32
+--- /dev/null
++++ b/res/xml/shortcuts.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
++    <shortcut android:icon="@drawable/icon" android:shortcutId="export" android:shortcutShortLabel="@string/export_world">
++        <intent android:action="android.intent.action.VIEW" android:targetClass="moyai.ExportActivity" android:targetPackage="com.noodlecake.blockheads"/>
++    </shortcut>
++</shortcuts>
+diff --git a/smali/com/apportable/MainThread.smali b/smali/com/apportable/MainThread.smali
+index e6e5d00..3c4b6ec 100644
+--- a/smali/com/apportable/MainThread.smali
++++ b/smali/com/apportable/MainThread.smali
+@@ -8,7 +8,7 @@
+ 
+ .field private static mHandler:Landroid/os/Handler;
+ 
+-.field private static mInNative:Z
++.field public static mInNative:Z
+ 
+ .field private static mStarted:Z
+ 
+diff --git a/smali/com/apportable/activity/BackgroundLibraryLoader$1.smali b/smali/com/apportable/activity/BackgroundLibraryLoader$1.smali
+index 468f98c..3ce9ba3 100644
+--- a/smali/com/apportable/activity/BackgroundLibraryLoader$1.smali
++++ b/smali/com/apportable/activity/BackgroundLibraryLoader$1.smali
+@@ -61,6 +61,8 @@
+     iget-object v1, p0, Lcom/apportable/activity/BackgroundLibraryLoader$1;->val$activity:Landroid/app/Activity;
+ 
+     invoke-static {v1}, Lcom/apportable/LibraryManager;->loadLibraries(Landroid/app/Activity;)V
++
++    invoke-static {}, Lmoyai/Screen;->fixes()V
+     :try_end_0
+     .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+ 
+diff --git a/smali/com/apportable/activity/BackgroundLibraryLoader.smali b/smali/com/apportable/activity/BackgroundLibraryLoader.smali
+index e70369b..26c2d57 100644
+--- a/smali/com/apportable/activity/BackgroundLibraryLoader.smali
++++ b/smali/com/apportable/activity/BackgroundLibraryLoader.smali
+@@ -279,8 +279,11 @@
+     .line 104
+     invoke-interface {p1}, Ljava/lang/Runnable;->run()V
+ 
+-    .line 106
++    return-void
++
+     :cond_0
++    invoke-static {}, Lcom/apportable/activity/VerdeActivity;->terminateProcess()V
++
+     return-void
+ .end method
+ 
+diff --git a/smali/com/apportable/activity/VerdeActivity.smali b/smali/com/apportable/activity/VerdeActivity.smali
+index e342283..0f33ac9 100644
+--- a/smali/com/apportable/activity/VerdeActivity.smali
++++ b/smali/com/apportable/activity/VerdeActivity.smali
+@@ -985,61 +985,33 @@
+     return v0
+ .end method
+ 
+-.method public getSplashScreenHeight()I
++.method public onBackPressed()V
+     .locals 1
+ 
+-    .prologue
+-    .line 985
+-    invoke-static {}, Lcom/apportable/app/VerdeApplication;->getApplication()Lcom/apportable/app/VerdeApplication;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Lcom/apportable/app/VerdeApplication;->getWindowManager()Landroid/view/WindowManager;
++    const/4 v0, 0x1
+ 
+-    move-result-object v0
++    invoke-virtual {p0, v0}, Lcom/apportable/activity/VerdeActivity;->moveTaskToBack(Z)Z
+ 
+-    invoke-interface {v0}, Landroid/view/WindowManager;->getDefaultDisplay()Landroid/view/Display;
++    return-void
++.end method
+ 
+-    move-result-object v0
++.method public getSplashScreenHeight()I
++    .locals 1
+ 
+-    invoke-virtual {v0}, Landroid/view/Display;->getHeight()I
++    invoke-static {}, Lmoyai/Screen;->height()I
+ 
+     move-result v0
+ 
+-    int-to-float v0, v0
+-
+-    .line 986
+-    float-to-int v0, v0
+-
+     return v0
+ .end method
+ 
+ .method public getSplashScreenWidth()I
+     .locals 1
+ 
+-    .prologue
+-    .line 979
+-    invoke-static {}, Lcom/apportable/app/VerdeApplication;->getApplication()Lcom/apportable/app/VerdeApplication;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Lcom/apportable/app/VerdeApplication;->getWindowManager()Landroid/view/WindowManager;
+-
+-    move-result-object v0
+-
+-    invoke-interface {v0}, Landroid/view/WindowManager;->getDefaultDisplay()Landroid/view/Display;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Landroid/view/Display;->getWidth()I
++    invoke-static {}, Lmoyai/Screen;->width()I
+ 
+     move-result v0
+ 
+-    int-to-float v0, v0
+-
+-    .line 980
+-    float-to-int v0, v0
+-
+     return v0
+ .end method
+ 
+@@ -1443,6 +1415,8 @@
+ 
+     iput-object v0, p0, Lcom/apportable/activity/VerdeActivity;->rootOfAllEvil:Landroid/widget/FrameLayout;
+ 
++    invoke-static {p0, v0}, Lmoyai/Screen;->start(Landroid/app/Activity;Landroid/view/View;)V
++
+     .line 189
+     iget-object v0, p0, Lcom/apportable/activity/VerdeActivity;->rootOfAllEvil:Landroid/widget/FrameLayout;
+ 
+@@ -1642,43 +1616,7 @@
+     .line 529
+     invoke-super {p0}, Landroid/app/Activity;->onPause()V
+ 
+-    .line 531
+-    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+-
+-    const/16 v1, 0x13
+-
+-    if-lt v0, v1, :cond_0
+-
+-    .line 536
+-    invoke-static {}, Lcom/apportable/MainThread;->getThread()Ljava/lang/Thread;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Ljava/lang/Thread;->interrupt()V
+-
+-    .line 539
+-    :cond_0
+-    iget-object v0, p0, Lcom/apportable/activity/VerdeActivity;->mLibraryLoader:Lcom/apportable/activity/BackgroundLibraryLoader;
+-
+-    invoke-virtual {v0}, Lcom/apportable/activity/BackgroundLibraryLoader;->isLoaded()Z
+-
+-    move-result v0
+-
+-    if-eqz v0, :cond_1
+-
+-    invoke-static {}, Lcom/apportable/app/SplashScreen;->isShown()Z
+-
+-    move-result v0
+-
+-    if-eqz v0, :cond_1
+-
+-    .line 548
+-    const/4 v0, 0x0
+-
+-    invoke-static {v0}, Ljava/lang/System;->exit(I)V
+-
+     .line 551
+-    :cond_1
+     iget-object v0, p0, Lcom/apportable/activity/VerdeActivity;->mLibraryLoader:Lcom/apportable/activity/BackgroundLibraryLoader;
+ 
+     new-instance v1, Lcom/apportable/activity/VerdeActivity$9;
+diff --git a/smali/com/apportable/gl/GLSurfaceView$1$1.smali b/smali/com/apportable/gl/GLSurfaceView$1$1.smali
+index c5e7fe7..a16a1ad 100644
+--- a/smali/com/apportable/gl/GLSurfaceView$1$1.smali
++++ b/smali/com/apportable/gl/GLSurfaceView$1$1.smali
+@@ -37,7 +37,7 @@
+ 
+ # virtual methods
+ .method public run()V
+-    .locals 1
++    .locals 2
+ 
+     .prologue
+     .line 98
+@@ -45,8 +45,18 @@
+ 
+     iget-object v0, v0, Lcom/apportable/gl/GLSurfaceView$1;->this$0:Lcom/apportable/gl/GLSurfaceView;
+ 
++    :goto_0
+     invoke-virtual {v0}, Lcom/apportable/gl/GLSurfaceView;->readySurface()V
+ 
++    iget-boolean v1, v0, Lcom/apportable/gl/GLSurfaceView;->mHaveEglSurface:Z
++
++    if-nez v1, :cond_0
++
++    invoke-static {}, Lcom/apportable/utils/RunLoop;->processMessages()V
++
++    goto :goto_0
++
++    :cond_0
+     .line 99
+     return-void
+ .end method
+diff --git a/smali/com/apportable/gl/GLSurfaceView$1.smali b/smali/com/apportable/gl/GLSurfaceView$1.smali
+index 9f5ff7d..57fd720 100644
+--- a/smali/com/apportable/gl/GLSurfaceView$1.smali
++++ b/smali/com/apportable/gl/GLSurfaceView$1.smali
+@@ -58,6 +58,25 @@
+ 
+     invoke-virtual {v0}, Lcom/apportable/gl/GLSurfaceView;->readySurface()V
+ 
++    iget-object v0, p0, Lcom/apportable/gl/GLSurfaceView$1;->this$0:Lcom/apportable/gl/GLSurfaceView;
++
++    invoke-virtual {v0}, Lcom/apportable/gl/GLSurfaceView;->getPrimaryContext()Ljavax/microedition/khronos/egl/EGLContext;
++
++    move-result-object v0
++
++    if-nez v0, :cond_0
++
++    invoke-static {}, Lcom/apportable/MainThread;->getHandler()Landroid/os/Handler;
++
++    move-result-object v0
++
++    const-wide/16 v1, 0x64
++
++    invoke-virtual {v0, p0, v1, v2}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
++
++    return-void
++
++    :cond_0
+     .line 93
+     new-instance v0, Lcom/apportable/gl/GLSurfaceView$1$1;
+ 
+diff --git a/smali/com/apportable/gl/GLSurfaceView.smali b/smali/com/apportable/gl/GLSurfaceView.smali
+index 38c0a15..34447e4 100644
+--- a/smali/com/apportable/gl/GLSurfaceView.smali
++++ b/smali/com/apportable/gl/GLSurfaceView.smali
+@@ -58,7 +58,7 @@
+ 
+ .field private mHaveEglContext:Z
+ 
+-.field private mHaveEglSurface:Z
++.field public mHaveEglSurface:Z
+ 
+ .field private mHeight:I
+ 
+@@ -799,18 +799,23 @@
+     :try_start_4
+     iget-object v5, p0, Lcom/apportable/gl/GLSurfaceView;->mLock:Ljava/lang/Object;
+ 
+-    invoke-virtual {v5}, Ljava/lang/Object;->wait()V
++    const-wide/16 v0, 0x32
++
++    invoke-virtual {v5, v0, v1}, Ljava/lang/Object;->wait(J)V
+     :try_end_4
+     .catch Ljava/lang/InterruptedException; {:try_start_4 .. :try_end_4} :catch_1
+     .catchall {:try_start_4 .. :try_end_4} :catchall_0
+ 
+-    goto/16 :goto_0
++    :goto_3
++    monitor-exit v6
++
++    return-void
+ 
+     .line 647
+     :catch_1
+     move-exception v5
+ 
+-    goto/16 :goto_0
++    goto :goto_3
+ 
+     .line 665
+     :cond_7
+diff --git a/smali/com/apportable/media/AndroidAudioManager.smali b/smali/com/apportable/media/AndroidAudioManager.smali
+index ff9ed4a..a31e505 100644
+--- a/smali/com/apportable/media/AndroidAudioManager.smali
++++ b/smali/com/apportable/media/AndroidAudioManager.smali
+@@ -318,85 +318,9 @@
+ .end method
+ 
+ .method private waitOnConnection()V
+-    .locals 4
+-
+-    .prologue
+-    .line 152
+-    const/16 v0, 0x190
+-
+-    .line 153
+-    :goto_0
+-    add-int/lit8 v0, v0, -0x1
+-
+-    if-lez v0, :cond_1
+-
+-    iget-boolean v1, p0, Lcom/apportable/media/AndroidAudioManager;->audioManagerServiceFailed:Z
+-
+-    if-nez v1, :cond_1
+-
+-    .line 154
+-    iget-object v1, p0, Lcom/apportable/media/AndroidAudioManager;->audioManagerService:Lcom/apportable/media/AudioManagerService;
+-
+-    if-eqz v1, :cond_0
+-
+-    .line 155
+-    const-string v1, "AndroidAudioManager"
+-
+-    new-instance v2, Ljava/lang/StringBuilder;
+-
+-    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+-
+-    const-string v3, "audioManagerService success with remaining attemps:"
+-
+-    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+-
+-    move-result-object v2
+-
+-    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+-
+-    move-result-object v0
+-
+-    invoke-static {v1, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;)I
++    .locals 0
+ 
+-    .line 166
+-    :goto_1
+     return-void
+-
+-    .line 159
+-    :cond_0
+-    const-wide/16 v2, 0x5
+-
+-    :try_start_0
+-    invoke-static {v2, v3}, Ljava/lang/Thread;->sleep(J)V
+-    :try_end_0
+-    .catch Ljava/lang/InterruptedException; {:try_start_0 .. :try_end_0} :catch_0
+-
+-    goto :goto_0
+-
+-    .line 160
+-    :catch_0
+-    move-exception v1
+-
+-    goto :goto_0
+-
+-    .line 164
+-    :cond_1
+-    const/4 v0, 0x1
+-
+-    iput-boolean v0, p0, Lcom/apportable/media/AndroidAudioManager;->audioManagerServiceFailed:Z
+-
+-    .line 165
+-    const-string v0, "AndroidAudioManager"
+-
+-    const-string v1, "Failed waiting for AudioManagerService!"
+-
+-    invoke-static {v0, v1}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;)I
+-
+-    goto :goto_1
+ .end method
+ 
+ 
+diff --git a/smali/com/apportable/ui/Window$WindowDialog.smali b/smali/com/apportable/ui/Window$WindowDialog.smali
+index 7c707e1..5b053ab 100644
+--- a/smali/com/apportable/ui/Window$WindowDialog.smali
++++ b/smali/com/apportable/ui/Window$WindowDialog.smali
+@@ -190,6 +190,8 @@
+ 
+     invoke-virtual {v0, v1}, Landroid/view/Window;->setSoftInputMode(I)V
+ 
++    invoke-static {v0}, Lmoyai/Screen;->cover(Landroid/view/Window;)V
++
+     .line 87
+     return-void
+ .end method
+diff --git a/smali/com/apportable/utils/RunLoop$1.smali b/smali/com/apportable/utils/RunLoop$1.smali
+index dd07197..374962e 100644
+--- a/smali/com/apportable/utils/RunLoop$1.smali
++++ b/smali/com/apportable/utils/RunLoop$1.smali
+@@ -34,6 +34,10 @@
+     .locals 2
+ 
+     .prologue
++    sget-boolean v0, Lcom/apportable/MainThread;->mInNative:Z
++
++    if-eqz v0, :cond_0
++
+     .line 30
+     invoke-static {}, Lcom/apportable/utils/RunLoop;->access$100()Landroid/os/Handler;
+ 
+diff --git a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$4.smali b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$4.smali
+index a933779..38bfd48 100644
+--- a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$4.smali
++++ b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$4.smali
+@@ -120,6 +120,10 @@
+ 
+     move-result-object v2
+ 
++    invoke-static {v2}, Lmoyai/Screen;->shown(Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v2
++
+     invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+ 
+     move-result-object v1
+diff --git a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$BlockheadsWebViewClient.smali b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$BlockheadsWebViewClient.smali
+index 220c656..a67892b 100644
+--- a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$BlockheadsWebViewClient.smali
++++ b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$BlockheadsWebViewClient.smali
+@@ -43,6 +43,16 @@
+ 
+ 
+ # virtual methods
++.method public onRenderProcessGone(Landroid/webkit/WebView;Landroid/webkit/RenderProcessGoneDetail;)Z
++    .locals 1
++
++    invoke-static {p1}, Lmoyai/Screen;->gone(Landroid/webkit/WebView;)Z
++
++    move-result v0
++
++    return v0
++.end method
++
+ .method public onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V
+     .locals 2
+ 
+diff --git a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali
+index 69e7672..6155165 100644
+--- a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali
++++ b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali
+@@ -712,6 +712,10 @@
+ 
+     move-result-object v2
+ 
++    invoke-static {p0, v2}, Lmoyai/Screen;->page(Landroid/app/Activity;Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v2
++
+     const-string v3, "text/html"
+ 
+     const-string v4, "UTF-8"
+@@ -750,6 +754,10 @@
+ 
+     move-result-object v1
+ 
++    invoke-static {v1}, Lmoyai/Screen;->typed(Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v1
++
+     invoke-virtual {v0, v1}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
+ 
+     .line 233
+@@ -783,6 +791,10 @@
+ 
+     const-string v1, "file:///android_asset/GameResources/instructions/"
+ 
++    invoke-static {p0, v2}, Lmoyai/Screen;->page(Landroid/app/Activity;Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v2
++
+     const-string v3, "text/html"
+ 
+     const-string v4, "UTF-8"

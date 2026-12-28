@@ -1,0 +1,24 @@
+# the game, and anything built from it: not ours to publish
+*.apk
+*.apks
+*.aab
+*.idsig
+*.dex
+*.obb
+
+# downloads and build output
+/deps/
+/build/
+__pycache__/
+
+# signing keys and secrets
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+.env
+.env.*
+
+# saved worlds
+*.mdb

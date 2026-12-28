@@ -1,0 +1,3 @@
+pyelftools==0.32
+cmake==3.31.6
+ninja==1.13.0

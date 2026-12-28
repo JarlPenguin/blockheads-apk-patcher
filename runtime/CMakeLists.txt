@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.22)
+project(bhrt C CXX ASM)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_link_options(-Wl,-z,max-page-size=16384 -Wl,--build-id=none)  # the id depends on the folder it is built in
+
+set(DYNARMIC_TESTS OFF CACHE BOOL "" FORCE)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(DYNARMIC_FRONTENDS A32 CACHE STRING "" FORCE)
+set(DYNARMIC_USE_BUNDLED_EXTERNALS ON CACHE BOOL "" FORCE)
+set(DYNARMIC_WARNINGS_AS_ERRORS OFF CACHE BOOL "" FORCE)
+set(Boost_INCLUDE_DIR ${DEPS}/boost CACHE PATH "" FORCE)
+add_subdirectory(${DEPS}/dynarmic dynarmic EXCLUDE_FROM_ALL)
+
+set(SRC mem.cpp cpu.cpp syscalls.cpp gles.cpp jni.cpp main.cpp ${GEN}/natives.cpp ${GEN}/sysfiles.cpp ${GEN}/sysdata.S)
+add_library(bhrt SHARED ${SRC})
+add_executable(bhtest ${SRC})
+target_compile_definitions(bhtest PRIVATE BHRT_TEST)
+foreach(t bhrt bhtest)
+  target_include_directories(${t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${GEN})
+  target_compile_options(${t} PRIVATE -Wall -Wno-deprecated-anon-enum-enum-conversion -fvisibility=hidden)
+  if(ANDROID_ABI STREQUAL x86_64)  # only ever used in the emulator
+    target_compile_definitions(${t} PRIVATE BHRT_DEBUG)
+  endif()
+  target_link_libraries(${t} PRIVATE dynarmic log EGL GLESv2 GLESv1_CM jnigraphics)
+endforeach()
+
+# one stand-in per library of the game, under the name its Java side loads
+foreach(lib ${GAME_LIBS})
+  string(REGEX REPLACE "\\.so$" "" t ${lib})
+  add_library(${t} SHARED proxy.c)
+  set_target_properties(${t} PROPERTIES PREFIX "" SUFFIX ".so" OUTPUT_NAME ${t})
+  target_compile_definitions(${t} PRIVATE LIB="${lib}")
+  target_link_libraries(${t} PRIVATE bhrt)
+endforeach()
