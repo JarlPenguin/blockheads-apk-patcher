@@ -4,6 +4,8 @@ A patcher for **your own copy** of The Blockheads 1.7.6 for Android. It produces
 
 Most of the code and text here was written with an AI assistant (Claude). A person decides what goes in.
 
+<a href="https://madebyhuman.iamjarl.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://madebyhuman.iamjarl.com/badges/loop-black.svg"><img src="https://madebyhuman.iamjarl.com/badges/loop-white.svg" alt="Human in the Loop" width="180"></picture></a>
+
 > [!IMPORTANT]
 > This is an unofficial fan project. It is not made, approved or supported by Majic Jungle, Noodlecake or Apportable, who own the game. The game is not in this repository: to build the patched APK, you need your own APK of version 1.7.6.
 
