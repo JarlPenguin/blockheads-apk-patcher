@@ -5,9 +5,17 @@ A patcher for **your own copy** of The Blockheads 1.7.6 for Android. It produces
 Most of the code and text here was written with an AI assistant (Claude). A person decides what goes in.
 
 > [!IMPORTANT]
-> This is an unofficial fan project. It is not made, approved or supported by Majic Jungle, Noodlecake or Apportable, who own the game. The game is not in this repository: you need your own APK of version 1.7.6.
+> This is an unofficial fan project. It is not made, approved or supported by Majic Jungle, Noodlecake or Apportable, who own the game. The game is not in this repository: to build the patched APK, you need your own APK of version 1.7.6.
 
 The code can be read and changed, but not sold or used commercially: see [the licence](#licence-and-credits).
+
+## Get it
+
+- **Ready to install:** the APKs are shared on the [Project Moyai Discord](https://discord.gg/YRc97rDMFa), not here.
+- **Build it yourself:** follow [Build it](#build-it). You can also use your own build to [check the APK from Discord](#check-an-apk-somebody-gives-you).
+
+> [!WARNING]
+> The patched APK has a different signature from the original, so Android won't install it over the game from the store. **Uninstalling the original deletes the worlds saved on that phone.**
 
 ## What it does
 
@@ -47,10 +55,7 @@ The_Blockheads-1.7.6.apk   99,722,349 bytes
 sha256 cae0371354dfda125793ba974c1f7a55b2161ed6d9c458f962da9eb468f8ec54
 ```
 
-The first build creates `debug.keystore`, your signing key. Keep it: Android only installs an update over the app if both have the same signature. Never publish it.
-
-> [!WARNING]
-> The patched APK has a different signature from the original, so Android won't install it over the game from the store. **Uninstalling the original deletes the worlds saved on that phone.**
+The first build creates `debug.keystore`, your signing key. Keep it: Android only installs an update over the app if both have the same signature. Never publish it. An APK you build won't install over one from Discord either, because the keys are different.
 
 Options: `--prefer64` uses the translator also on phones that could run the 32-bit code. `--x86` adds x86_64, for the Android emulator: without it the emulator translates the translator, and the game goes black or closes. Give the emulator 8 GB of memory; with 4 Android closes the game.
 
