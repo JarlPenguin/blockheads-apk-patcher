@@ -7,7 +7,11 @@ Most of the code and text here was written with an AI assistant (Claude). A pers
 <a href="https://madebyhuman.iamjarl.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://madebyhuman.iamjarl.com/badges/loop-black.svg"><img src="https://madebyhuman.iamjarl.com/badges/loop-white.svg" alt="Human in the Loop" width="180"></picture></a>
 
 > [!IMPORTANT]
-> This is an unofficial fan project. It is not made, approved or supported by Majic Jungle, Noodlecake or Apportable, who own the game. The game is not in this repository: to build the patched APK, you need your own APK of version 1.7.6.
+> This is an unofficial fan project, not an official port. David Frampton (majicDave), the creator of The Blockheads, knows about it and has no problem with it. Noodlecake and Apportable, who worked on the Android version, are not involved.
+>
+> If you share it, please respect Dave's wishes: don't charge for it, don't put it on the Play Store and don't present it as official.
+>
+> The game is not in this repository: to build the patched APK, you need your own APK of version 1.7.6.
 
 The code can be read and changed, but not sold or used commercially: see [the licence](#licence-and-credits).
 
