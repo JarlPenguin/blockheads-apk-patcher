@@ -44,6 +44,11 @@ class Provider:
 FIXTURE = profile.ROOT / 'tests/fixtures/back'
 SIGNS = profile.PATCHES / 'jarlpenguin/signs'
 PROVIDERS = (
+    Provider('email', 'jarlpenguin', library='mailinvitefix',
+             sources=(profile.PATCHES / 'jarlpenguin/email/mailinvitefix.c',),
+             cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
+             initialization=('constructor',), after=('fixes',), before=('lan',),
+             hooks=('NSURL.URLWithString:',)),
     Provider('signs', 'jarlpenguin', library='signfix',
              sources=(SIGNS / 'signfix.c',), headers=(SIGNS / 'paste.h',),
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),

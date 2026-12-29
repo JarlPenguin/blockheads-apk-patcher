@@ -2,8 +2,8 @@
 
 This directory contains independently testable implementations from
 [JarlPenguin/blockheads-android-patches](https://github.com/JarlPenguin/blockheads-android-patches).
-The [sign editor](signs/) and [world-exit sound cleanup](sounds/) are
-source ports under [GPL-3.0-only](LICENSE).
+The [email invitation fix](email/), [sign editor](signs/) and
+[world-exit sound cleanup](sounds/) are source ports under [GPL-3.0-only](LICENSE).
 See the [inventory](../integration/README.md) for changes and game-derived context.
 
 Use `<feature>/` for the feature's own sources, decoded edits and tests. Keep

@@ -4,7 +4,7 @@ The baseline is Moyai's 1.7.6 patcher at `e7ec883`. The default `split` profile 
 
 ## Offline checks
 
-Run from the repository root with Python 3.10+ and Git. These commands need no APK, Android SDK, JDK or Python dependencies. The sign paste search test also runs when a host `cc` is available.
+Run from the repository root with Python 3.10+ and Git. These commands need no APK, Android SDK, JDK or Python dependencies. The sign paste and email rewrite tests also run when a host `cc` is available.
 
 ```sh
 python build_split.py --list-patches
@@ -68,6 +68,14 @@ python build_split.py --provider back-button=fixture --show-selection
 Each build writes this JSON to `<build>/selected/selection.json`. It lists providers, omitted upstream features, binary groups, library order, hook owners, and selected modules with their inputs and requirements. The report describes the requested build. Successful packaging and runtime checks are separate steps.
 
 `candidate` is an **experimental baseline**. It keeps `paused-audio`, `audio-wait` and `run-loop` at stock and requires Moyai's `server-directory`, `more-games`, `tls`, `world-credit`, `fonts`, `export` and `drawfix`. Everything else starts at the full control setting. For experiments outside those constraints use `split`. **Restore the full control** with `--profile split` and no `--provider` or `--disable` options.
+
+### Email invitations
+
+`--provider email=jarlpenguin` selects [JarlPenguin's invitation fix](patches/jarlpenguin/email/mailinvitefix.c) in `split` or `candidate`. Both presets default to Moyai's `ShareUI` implementation. Use `--disable email` for the stock behavior.
+
+The replacement handles both `ShareUI` and `LoadWorldUI` through `+[NSURL URLWithString:]`. It matches the game's invitation email template, inserts the missing “to” in “device to join” and percent-encodes the entire join link inside the body. The subject, Copy action and unrelated URLs stay on their original paths. `Screen.fixes` loads `libmailinvitefix.so` once. See the [source record](patches/integration/README.md).
+
+The game opens an `ACTION_VIEW` intent. The receiving app's parser matters: in an Android 15 host test, `android.net.MailTo.parse` decoded the query before splitting fields and still truncated the link. A parser that splits the encoded fields first recovered the whole link. For each screen, compare an unsent draft with Copy in the target mail app. Check both `ip`/`port` and `id` links, including a name with existing percent escapes.
 
 ### Sign editor
 
