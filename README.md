@@ -46,17 +46,19 @@ Both phones must be on the same Wi-Fi. One opens the world's **OPTIONS...** and 
 
 ## Build it
 
-This fork builds the full set of upstream 1.7.6 patches by default. See [Selecting and verifying patches](PATCHES.md) for individual switches, the upstream comparison build and the offline tests.
+Use `build_split.py` to build this fork. It enables all upstream 1.7.6 patches by default. We keep Moyai's original `build.py` unchanged to make it easier to merge upstream updates.
+
+See [Selecting and verifying patches](PATCHES.md) for individual switches, the upstream comparison build and the offline tests.
 
 You need Windows or Linux on x86-64 (so far only tried on Windows), Python 3.10 or later, git, a JDK (17 or later) and about 10 GB of disk.
 
 ```sh
 pip install -r requirements.txt
 python fetch_deps.py
-python build.py --apk The_Blockheads-1.7.6.apk --out TheBlockheads-patched.apk
+python build_split.py --apk The_Blockheads-1.7.6.apk --out TheBlockheads-patched.apk
 ```
 
-`fetch_deps.py` downloads the tools from Google and GitHub and checks each one against a hash or commit written in the script. `build.py` only accepts this APK:
+`fetch_deps.py` downloads the tools from Google and GitHub and checks each one against a hash or commit written in the script. `build_split.py` only accepts this APK:
 
 ```
 The_Blockheads-1.7.6.apk   99,722,349 bytes
