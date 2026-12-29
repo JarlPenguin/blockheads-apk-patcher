@@ -46,6 +46,8 @@ Both phones must be on the same Wi-Fi. One opens the world's **OPTIONS...** and 
 
 ## Build it
 
+This fork builds the full set of upstream 1.7.6 patches by default. See [Selecting and verifying patches](PATCHES.md) for individual switches, the upstream comparison build and the offline tests.
+
 You need Windows or Linux on x86-64 (so far only tried on Windows), Python 3.10 or later, git, a JDK (17 or later) and about 10 GB of disk.
 
 ```sh
@@ -109,7 +111,7 @@ Nothing here touches licence checks, ads or the time crystal shop. One change re
 - The server's welcome page fills the screen too.
 - The exporter's screen, its entry in the icon's menu, and a round icon.
 
-**A few bytes in the original libraries.** The table in `build.py` lists each one, with the old and the new bytes and the reason:
+**A few bytes in the original libraries.** The table in [`patching/binary.py`](patching/binary.py) lists each one, with the old and the new bytes and the reason:
 
 - Fonts: reads the font list of recent Android versions. Without this the game closed when entering a world.
 - Audio: polls less often while paused.
