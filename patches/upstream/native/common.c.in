@@ -1,0 +1,21 @@
+/*
+ * libfixes.so
+ *
+ * Small bugs in the game's own code, each fixed where it happens. Every
+ * section says what was wrong. A section that doesn't find what it needs
+ * leaves the game as it was, and the others still go in.
+ */
+#define TAG "FIXES"
+#include "objc.h"
+#include <stdlib.h>
+#include <string.h>
+
+@BODIES@
+#define FIX(what, hooks, ivars) do { static const Hook h[] = {hooks}; static const Ivar v[] = {ivars}; INSTALL(what, h, v); } while (0)
+#define LIST(...) __VA_ARGS__
+
+JNIEXPORT jint JNI_OnLoad(JavaVM *v, void *reserved) {
+    if (!start(v)) return JNI_VERSION_1_6;
+@INSTALLS@
+    return JNI_VERSION_1_6;
+}
