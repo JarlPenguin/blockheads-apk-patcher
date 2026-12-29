@@ -10,8 +10,9 @@ goes a 64-bit set with the same names, which runs those same libraries through r
 --apk is your own copy of the game. Needs git and a JDK (17 or newer): the one in JAVA_HOME or PATH, or --java.
 """
 import argparse, hashlib, io, os, re, shutil, struct, subprocess, sys, zipfile
+from collections import Counter
 from pathlib import Path
-from patching import binary, profile
+from patching import binary, edits, profile, providers
 
 HERE = Path(__file__).resolve().parent
 DEPS = HERE / 'deps'
@@ -39,7 +40,7 @@ def uleb(b, o):
             return v, o
 
 
-def natives(dex):
+def natives(dex, classes=None):
     h = struct.unpack_from('<20I', dex, 32)
     s_off, t_off, p_off, m_off, c_n, c_off = h[7], h[9], h[11], h[15], h[16], h[17]
 
@@ -54,6 +55,8 @@ def natives(dex):
     out = []
     for c in range(c_n):
         cls, *_, data, _ = struct.unpack_from('<8I', dex, c_off + 32 * c)
+        if classes is not None:
+            classes[type_(cls)] += 1
         if not data:
             continue
         n = []
@@ -77,6 +80,60 @@ def natives(dex):
                         types = [type_(i) for i in struct.unpack_from(f'<{k}H', dex, params + 4)]
                     out.append((type_(cls)[1:-1], string(name), types, type_(ret)))
     return out
+
+
+def game_natives(apk, classes=None):
+    return [m for n in apk.namelist() if re.fullmatch(r'classes\d*\.dex', n)
+            for m in natives(apk.read(n), classes)]
+
+
+def check_classes(stock, selected):
+    # The pinned APK already repeats some classes across its three game DEX files.
+    for descriptor, count in selected.items():
+        if count > max(1, stock[descriptor]):
+            raise ValueError(f'Duplicate DEX class: {descriptor}')
+
+
+def check_bindings(modules, stock, found, exports, constructors):
+    """Require explicit, unambiguous JNI exports for new game and helper declarations."""
+    def signature(method):
+        c, n, types, ret = method
+        return f'{c}.{n}({"".join(types)}){ret}'
+
+    original = {signature(m) for m in stock}
+    if not original.issubset(map(signature, found)):
+        raise ValueError('Missing stock native declaration')
+    added = {signature(m): m for m in found if signature(m) not in original}
+    expected = {}
+    unused = set()
+    for module in modules:
+        if not module.library:
+            continue
+        lib = f'lib{module.library}.so'
+        initialization = set()
+        if lib in constructors:
+            initialization.add('constructor')
+        if 'JNI_OnLoad' in exports.get(lib, set()):
+            initialization.add('JNI_OnLoad')
+        if initialization != set(module.initialization):
+            raise ValueError(f'{lib}: expected {module.initialization}, found {sorted(initialization)}')
+        unused.update((lib, sym) for sym in exports[lib] if sym.startswith('Java_'))
+        for method in module.jni:
+            if method in expected:
+                raise ValueError(f'Duplicate JNI owner: {method}')
+            expected[method] = lib
+    if added.keys() != expected.keys():
+        raise ValueError(f'Unexpected or missing JNI declarations: {sorted(added.keys() ^ expected.keys())}')
+    for sig, (c, n, types, _) in added.items():
+        short = f'Java_{mangle(c)}_{mangle(n)}'
+        long = short + '__' + mangle(''.join(types))
+        overloaded = sum(1 for cls, name, *_ in found if (cls, name) == (c, n)) > 1
+        matches = [(lib, sym) for lib, names in exports.items() for sym in (short, long) if sym in names]
+        if len(matches) != 1 or matches[0][0] != expected[sig] or (overloaded and matches[0][1] != long):
+            raise ValueError(f'{sig}: missing or ambiguous JNI export in {expected[sig]}')
+        unused.remove(matches[0])
+    if unused:
+        raise ValueError(f'Undeclared JNI exports: {sorted(unused)}')
 
 
 def mangle(s):
@@ -186,14 +243,21 @@ def build_host(abi, names, args, gen, build):
 
 # --- the game's own bugs: patches/ holds the fixes, README.md says where they come from
 
-def patch_game(args, patch, sources, enabled):
+def patch_game(args, patch, sources, enabled, selection=None):
     """The original APK with patches/ applied and its libraries built in, not signed yet."""
     out = args.build / 'game'
     java = args.java / f'bin/java{EXE}'
     apk, stamp = args.build / 'patched.apk', args.build / 'patched.txt'
-    inputs = [Path(__file__), Path(binary.__file__), args.apk, HERE / 'patches/objc.h', patch, *sources]
+    modules = selection.modules if selection else []
+    inputs = [Path(__file__), *sorted((HERE / 'patching').glob('*.py')), args.apk,
+              HERE / 'patches/objc.h', patch, *sources]
+    for module in modules:
+        inputs.extend(module.inputs())
     digest = hashlib.sha256(repr((args.profile, args.prefer64, sorted(enabled))).encode())
+    if selection:
+        digest.update(selection.report().encode())
     for f in inputs:
+        digest.update(str(f).encode())
         digest.update(hashlib.sha256(f.read_bytes()).digest())
     sum_ = digest.hexdigest()
     if apk.exists() and stamp.exists() and stamp.read_text() == sum_:
@@ -206,6 +270,7 @@ def patch_game(args, patch, sources, enabled):
     run('git', '-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', patch, cwd=out, env={**os.environ, 'GIT_CEILING_DIRECTORIES': str(out.parent)})
     if 'adaptive-icon' in enabled:
         shutil.copy(out / 'res/drawable/icon.png', out / 'res/drawable/icon_adaptive.png')
+    edits.apply(out, modules)
     if args.prefer64:
         m = out / 'AndroidManifest.xml'
         t = m.read_text(encoding='utf-8')
@@ -214,8 +279,18 @@ def patch_game(args, patch, sources, enabled):
     libs = out / 'lib/armeabi-v7a'
     binary.apply(libs, enabled)
     clang = next((NDK / 'toolchains/llvm/prebuilt').iterdir()) / 'bin/clang'
+    base = [clang, '--target=armv7a-linux-androideabi21', '-O2', '-shared', '-fPIC', '-Wl,-z,max-page-size=4096']
     for c in sources:
-        run(clang, '--target=armv7a-linux-androideabi21', '-O2', '-shared', '-fPIC', '-Wl,-z,max-page-size=4096', f'-Wl,-soname,lib{c.stem}.so', '-I', HERE / 'patches', c, '-llog', '-ldl', '-o', libs / f'lib{c.stem}.so')
+        run(*base, f'-Wl,-soname,lib{c.stem}.so', '-I', HERE / 'patches', c, '-llog', '-ldl', '-o', libs / f'lib{c.stem}.so')
+    for module in modules:
+        if not module.library:
+            continue
+        dest = libs / f'lib{module.library}.so'
+        if dest.exists():
+            raise ValueError(f'Refusing to overwrite {dest.name}')
+        includes = [f'-I{path}' for path in sorted({h.parent for h in module.headers})]
+        run(*base, f'-Wl,-soname,{dest.name}', '-Wl,--no-undefined', *includes,
+            *module.cflags, *module.sources, *module.ldlibs, '-o', dest)
     run(*tool, 'b', '-p', args.build / 'framework', out, '-o', apk)
     stamp.write_text(sum_)
     return apk
@@ -249,23 +324,25 @@ def main():
         p.add_argument('--' + a, type=Path)
     p.add_argument('--java', type=Path, help='the JDK')
     p.add_argument('--build', type=Path, default=HERE / 'build')
-    p.add_argument('--profile', choices=('split', 'upstream'), default='split',
-                   help='compose selected patches (default) or use the original upstream sources')
+    p.add_argument('--profile', choices=('split', 'upstream', 'candidate'), default='split',
+                   help='full split (default), upstream originals, or experimental efficiency baseline')
     p.add_argument('--disable', action='append', default=[], metavar='FEATURE',
-                   help='omit a feature from the split build (repeatable)')
+                   help='select stock behavior for a feature (repeatable)')
+    p.add_argument('--provider', action='append', default=[], metavar='FEATURE=PROVIDER',
+                   help='select moyai, stock, or a registered replacement (repeatable)')
+    p.add_argument('--show-selection', action='store_true', help='print the resolved JSON report without building')
     p.add_argument('--list-patches', action='store_true', help='list selectable features and exit')
     p.add_argument('--verify-patches', action='store_true', help='verify the upstream split without building')
     p.add_argument('--x86', action='store_true', help='also for the x86_64 emulator')
     p.add_argument('--prefer64', action='store_true', help='phones that run both kinds use the translator, to show it')
     args = p.parse_args()
-    unknown = set(args.disable) - set(profile.FEATURES)
-    if unknown:
-        p.error(f'unknown patches: {", ".join(sorted(unknown))}; see --list-patches')
-    if args.disable and args.profile == 'upstream':
-        p.error('--disable requires the split profile')
+    try:
+        selection = providers.resolve(args.profile, args.disable, args.provider)
+    except (ValueError, OSError) as exc:
+        p.error(str(exc))
     if args.list_patches or args.verify_patches:
-        if args.disable:
-            p.error('--disable only applies to a build')
+        if args.disable or args.provider or args.show_selection:
+            p.error('use --show-selection separately from --list-patches and --verify-patches')
         if args.list_patches:
             print(*profile.FEATURES, sep='\n')
         if args.verify_patches:
@@ -274,6 +351,9 @@ def main():
             except (ValueError, OSError) as exc:
                 p.error(str(exc))
             print('Full split matches upstream: game.patch, native hooks, Java loader and binary edits.')
+        return
+    if args.show_selection:
+        print(selection.report(), end='')
         return
     if not args.apk or not args.out:
         p.error('--apk and --out are required for a build')
@@ -291,21 +371,44 @@ def main():
     gen.mkdir(parents=True, exist_ok=True)
 
     from elftools.elf.elffile import ELFFile
-    enabled = set(profile.FEATURES) - set(args.disable)
+    enabled = selection.enabled
+    selected = args.build / 'selected'
+    selected.mkdir(exist_ok=True)
     if args.profile == 'upstream':
+        for name in ('fixes.c', 'game.patch', 'Screen.java'):
+            (selected / name).unlink(missing_ok=True)
         patch = HERE / 'patches/game.patch'
         sources = sorted((HERE / 'patches').glob('*.c'))
         java = sorted((HERE / 'export').rglob('*.java'))
     else:
         try:
-            patch, sources, java = profile.prepare(args.build, enabled)
+            patch, sources, java = profile.prepare(args.build, enabled, selection.libraries)
         except (ValueError, OSError) as exc:
             p.error(str(exc))
-    src = zipfile.ZipFile(patch_game(args, patch, sources, enabled))
+    for module in selection.modules:
+        java.extend(module.java)
+    (selected / 'selection.json').write_text(selection.report(), encoding='utf-8')
+    src = zipfile.ZipFile(patch_game(args, patch, sources, enabled, selection))
     libs = {i.filename.split('/')[-1]: src.read(i) for i in src.infolist() if i.filename.startswith('lib/armeabi-v7a/')}
-    found = [m for n in src.namelist() if re.fullmatch(r'classes\d*\.dex', n) for m in natives(src.read(n))]
+    # The last DEX can now contain native declarations too. Scan the same bytes we package.
+    helper = build_java(args, java)
+    classes, original_classes = Counter(), Counter()
+    found = game_natives(src, classes) + natives(helper, classes)
+    with zipfile.ZipFile(args.apk) as stock:
+        original_methods = game_natives(stock, original_classes)
+    check_classes(original_classes, classes)
+    symbols, constructors = {}, set()
+    for name, data in libs.items():
+        elf = ELFFile(io.BytesIO(data))
+        if elf.get_section_by_name('.init_array'):
+            constructors.add(name)
+        symbols[name] = {s.name for s in elf.get_section_by_name('.dynsym').iter_symbols()
+                         if s.name.startswith(('Java_', 'JNI_')) and s['st_shndx'] != 'SHN_UNDEF'
+                         and s['st_info']['bind'] in ('STB_GLOBAL', 'STB_WEAK')
+                         and s['st_other']['visibility'] in ('STV_DEFAULT', 'STV_PROTECTED')}
+    check_bindings(selection.modules, original_methods, found, symbols, constructors)
     write_natives(found, gen)
-    exports = {s.name for d in libs.values() for s in ELFFile(io.BytesIO(d)).get_section_by_name('.dynsym').iter_symbols() if s.name.startswith('Java_') and s['st_shndx'] != 'SHN_UNDEF'}
+    exports = {s for names in symbols.values() for s in names if s.startswith('Java_')}
     declared = {f'Java_{mangle(c)}_{mangle(n)}' for c, n, *_ in found}
     print(f'{len(found)} native methods in the dex; exported by the libraries without a Java side: {sorted(e for e in exports if e.split("__")[0] not in declared)}')
     names = gl_names(libs, NDK)
@@ -329,7 +432,7 @@ def main():
             d = src.read(i)
             # the ARM libraries are mapped straight from the APK, so they can't be compressed
             z.writestr(zipfile.ZipInfo(i.filename), d, zipfile.ZIP_STORED if i.filename.startswith('lib/') else i.compress_type)
-        z.writestr(zipfile.ZipInfo(f'classes{sum(n.startswith("classes") for n in src.namelist()) + 1}.dex'), build_java(args, java), zipfile.ZIP_DEFLATED)
+        z.writestr(zipfile.ZipInfo(f'classes{sum(n.startswith("classes") for n in src.namelist()) + 1}.dex'), helper, zipfile.ZIP_DEFLATED)
         for abi, files in host.items():
             for n, d in files.items():
                 z.writestr(zipfile.ZipInfo(f'lib/{abi}/{n}'), d, zipfile.ZIP_DEFLATED)

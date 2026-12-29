@@ -1,0 +1,191 @@
+import itertools
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections import Counter
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import build_split as build
+from patching import edits, native, profile, providers
+from test_smali import apply
+
+
+BACK = 'back-button=fixture'
+FIXTURE = providers.resolve(overrides=[BACK]).modules[0]
+
+
+class ProviderTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def test_controls_and_candidate(self):
+        for preset in ('upstream', 'split'):
+            plan = providers.resolve(preset)
+            self.assertEqual(plan.enabled, set(profile.FEATURES))
+            self.assertEqual(plan.modules, [])
+            self.assertEqual(plan.libraries, list(profile.LIBRARIES))
+            self.assertNotIn('fixture', plan.report())
+            self.assertEqual({k: v for k, v in plan.hooks.items() if len(v) > 1}, providers.CHAINS)
+        plan = providers.resolve('candidate')
+        self.assertEqual(plan.enabled, set(profile.FEATURES) - {'paused-audio', 'audio-wait', 'run-loop'})
+        self.assertTrue(providers.KEEP <= plan.enabled)
+        report = json.loads(plan.report())
+        self.assertEqual(report['binary_groups'], ['fonts', 'server-directory', 'world-credit', 'tls'])
+        self.assertFalse(report['test_only'])
+        self.assertEqual(providers.resolve(disable=['privacy']),
+                         providers.resolve(overrides=['privacy=stock']))
+
+    def test_controls_ignore_missing_downstream_inputs(self):
+        missing = replace(FIXTURE, sources=(self.root / 'missing.c',))
+        with patch.object(providers, 'PROVIDERS', (missing,)):
+            for preset in ('upstream', 'split', 'candidate'):
+                self.assertEqual(providers.resolve(preset).modules, [])
+            with self.assertRaisesRegex(ValueError, 'Missing provider input'):
+                providers.resolve(overrides=[BACK])
+
+    def test_chains_survive_independent_omissions(self):
+        features = ('display', 'join-link', 'lan', 'export', 'drawfix')
+        for switches in itertools.product((False, True), repeat=len(features)):
+            disabled = [f for f, omit in zip(features, switches) if omit]
+            plan = providers.resolve(disable=disabled, overrides=[BACK])
+            for target, chain in providers.CHAINS.items():
+                active = [owner for owner in chain if owner.partition('=')[0] not in disabled]
+                self.assertEqual(plan.hooks.get(target, []), active)
+            order = profile.libraries(plan.enabled)
+            order.insert(order.index('fixes') + 1, 'backfixture')
+            self.assertEqual(plan.libraries, order)
+
+    def test_cli_offline_report_and_early_errors(self):
+        def cli(*options):
+            return subprocess.run([sys.executable, '-B', build.__file__, *options],
+                                  cwd=self.root, text=True, capture_output=True)
+        report = cli('--show-selection', '--provider', BACK)
+        self.assertEqual(report.returncode, 0, report.stderr)
+        self.assertEqual(report.stdout, providers.resolve(overrides=[BACK]).report())
+        for flags in (['--provider', 'privacy'], ['--provider', 'privacy=fixture'],
+                      ['--disable', 'back-button', '--provider', BACK],
+                      ['--provider', BACK, '--provider', 'back-button=moyai'],
+                      ['--profile', 'upstream', '--provider', BACK],
+                      ['--profile', 'candidate', '--provider', BACK],
+                      ['--profile', 'candidate', '--disable', 'tls'],
+                      ['--profile', 'candidate', '--provider', 'audio-wait=moyai']):
+            with self.subTest(flags=flags):
+                result = cli('--build', str(self.root), *flags)
+                self.assertEqual(result.returncode, 2)
+                self.assertNotIn('--apk and --out are required', result.stderr)
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_load_order_and_conflicts(self):
+        plan = providers.resolve(overrides=[BACK])
+        self.assertEqual(plan.libraries, ['display', 'fixes', 'backfixture', 'lan', 'drawfix', 'exportworld'])
+        self.assertEqual(plan.hooks['VerdeActivity.onBackPressed()V'], [BACK])
+        for kwargs, error in [
+            (dict(library='lan'), 'duplicate library'),
+            (dict(after=('exportworld',)), 'cycle'),
+            (dict(before=('missing',)), 'anchor'),
+            (dict(hooks=('GameView.didBecomeActive',)), 'Conflicting hooks'),
+            (dict(hooks=('EvolutionViewController.drawFrame',)), 'Conflicting hooks'),
+            (dict(requires=('display=stock',)), 'requirements'),
+            (dict(conflicts=('export=moyai',)), 'conflicts'),
+            (dict(sources=()), 'Incomplete'),
+            (dict(sources=(self.root / 'missing.c',)), 'Missing provider input'),
+        ]:
+            with self.subTest(kwargs=kwargs), patch.object(providers, 'PROVIDERS', (replace(FIXTURE, **kwargs),)):
+                with self.assertRaisesRegex(ValueError, error):
+                    providers.resolve(overrides=[BACK])
+
+    def test_shared_activity_and_switching_back(self):
+        for disabled in ([], ['display'], list(native.FEATURES)):
+            original = None
+            for choice in ('moyai', 'stock', 'fixture', 'moyai'):
+                plan = providers.resolve(disable=disabled, overrides=[f'back-button={choice}'])
+                diff, sources, java = profile.prepare(self.root, plan.enabled, plan.libraries)
+                target = FIXTURE.edits[0].target
+                path = self.root / target
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(apply(diff.read_bytes())[target])
+                edits.apply(self.root, plan.modules)
+                content = path.read_bytes()
+                screen = next(f for f in java if f.name == 'Screen.java').read_bytes()
+                self.assertEqual(content.count(b' onBackPressed()V'), int(choice != 'stock'))
+                self.assertEqual(b'BackFixture;->press' in content, choice == 'fixture')
+                self.assertEqual(b'->moveTaskToBack' in content, choice == 'moyai')
+                self.assertEqual(b'Screen;->height()I' in content, 'display' not in disabled)
+                self.assertEqual(screen.count(b'"backfixture"'), int(choice == 'fixture'))
+                self.assertIn(b'root = v;', screen)
+                self.assertIn(b'game = a;', screen)
+                if choice == 'moyai':
+                    state = (content, screen, [p.read_bytes() for p in sources])
+                    if original is None:
+                        original = state
+                    self.assertEqual(original, state)
+
+    def test_native_replacement_removes_registration_and_coupled_hunks(self):
+        for feature, marker, smali in (('welcome', b'origWelcome', b'Screen;->typed('),
+                                        ('join-link', b'origLink', b'+                <data android:scheme="blockheads"')):
+            # Synthetic module: only exercise the resolver and upstream composer.
+            module = replace(FIXTURE, feature=feature, hooks=(), edits=())
+            with patch.object(providers, 'PROVIDERS', (module,)):
+                plan = providers.resolve(overrides=[feature + '=fixture'])
+            diff, sources, _ = profile.prepare(self.root, plan.enabled, plan.libraries)
+            fixes = next(p for p in sources if p.name == 'fixes.c').read_bytes()
+            registration = (native.PARTS / (feature + '.inc')).read_bytes().split(native.INSTALL)[1]
+            self.assertNotIn(registration, fixes)
+            self.assertNotIn(marker, fixes)
+            self.assertNotIn(smali, diff.read_bytes())
+            self.assertIn(b'origAlert', fixes)
+
+    def test_cache_covers_module_inputs_and_flags(self):
+        args = SimpleNamespace(java=self.root, apk=self.root / 'original.apk', build=self.root,
+                               prefer64=False, profile='split')
+        args.apk.touch()
+        (self.root / 'toolchains/llvm/prebuilt/host').mkdir(parents=True)
+        header = self.root / 'test.h'
+        header.touch()
+        plan = providers.resolve(disable=['adaptive-icon'], overrides=[BACK])
+        plan.modules = [replace(FIXTURE, headers=(header,))]
+        diff, sources, _ = profile.prepare(self.root, plan.enabled, plan.libraries)
+
+        def build_once():
+            build.patch_game(args, diff, sources, plan.enabled, plan).touch()
+
+        with patch.object(build, 'NDK', self.root), patch.object(build, 'run'), \
+                patch.object(build.edits, 'apply') as apply_edits, patch.object(build.binary, 'apply'), \
+                patch.object(providers.profile, 'ROOT', Path(profile.ROOT.anchor)):
+            build_once()
+            build_once()
+            self.assertEqual(apply_edits.call_count, 1)
+            header.write_text('#define TEST 1')
+            build_once()
+            self.assertEqual(apply_edits.call_count, 2)
+            plan.modules = [replace(plan.modules[0], cflags=('-Wall',))]
+            build_once()
+            self.assertEqual(apply_edits.call_count, 3)
+
+    def test_jni_ownership(self):
+        method = ('fixture/BackFixture', 'ready', [], 'Z')
+        lib = 'libbackfixture.so'
+        symbol = 'Java_fixture_BackFixture_ready'
+        ok = {lib: {'JNI_OnLoad', symbol}}
+        build.check_bindings([FIXTURE], [], [method], ok, {lib})
+        ctor = replace(FIXTURE, initialization=('constructor',))
+        build.check_bindings([ctor], [], [method], {lib: {symbol}}, {lib})
+        with self.assertRaisesRegex(ValueError, 'constructor'):
+            build.check_bindings([FIXTURE], [], [method], ok, set())
+        for methods, exports in (([], ok), ([method], {lib: {symbol}}),
+                                 ([method], {lib: {'JNI_OnLoad'}}),
+                                 ([method], {lib: {'JNI_OnLoad', symbol, 'Java_unknown'}}),
+                                 ([method], {**ok, 'other.so': {symbol}})):
+            with self.assertRaises(ValueError):
+                build.check_bindings([FIXTURE], [], methods, exports, {lib})
+        build.check_classes(Counter(stock=2), Counter(stock=2, helper=1))
+        for classes in (Counter(stock=3), Counter(helper=2)):
+            with self.assertRaisesRegex(ValueError, 'Duplicate DEX'):
+                build.check_classes(Counter(stock=2), classes)
