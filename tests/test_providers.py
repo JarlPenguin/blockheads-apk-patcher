@@ -50,6 +50,18 @@ class ProviderTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Missing provider input'):
                 providers.resolve(overrides=[BACK])
 
+    def test_providers_sharing_load_anchors(self):
+        choices = ['signs=jarlpenguin', 'sounds=jarlpenguin']
+        for preset in ('split', 'candidate'):
+            with self.subTest(preset=preset):
+                plan = providers.resolve(preset, overrides=choices)
+                self.assertEqual(plan, providers.resolve(preset, overrides=choices[::-1]))
+                self.assertEqual(plan.libraries, ['display', 'fixes', 'signfix', 'sfxexitfix',
+                                                  'lan', 'drawfix', 'exportworld'])
+                for module in plan.modules:
+                    for target in module.hooks:
+                        self.assertEqual(plan.hooks[target], [f'{module.feature}={module.name}'])
+
     def test_chains_survive_independent_omissions(self):
         features = ('display', 'join-link', 'lan', 'export', 'drawfix')
         for switches in itertools.product((False, True), repeat=len(features)):

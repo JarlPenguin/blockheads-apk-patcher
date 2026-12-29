@@ -42,7 +42,17 @@ class Provider:
 # Explicit registry: no source discovery, no prebuilt libraries. Test material
 # lives outside both authors' source trees and is never selected by a preset.
 FIXTURE = profile.ROOT / 'tests/fixtures/back'
+SIGNS = profile.PATCHES / 'jarlpenguin/signs'
 PROVIDERS = (
+    Provider('signs', 'jarlpenguin', library='signfix',
+             sources=(SIGNS / 'signfix.c',), cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
+             initialization=('constructor',), after=('fixes',), before=('lan',),
+             jni=('com/apportable/ui/TextView.signfixIsCreatingSign()Z',),
+             edits=tuple(Edit('smali/com/apportable/ui/TextView.smali',
+                              SIGNS / f'{part}.before.txt', SIGNS / f'{part}.after.txt')
+                         for part in ('native', 'editor')),
+             hooks=('UIManager.displaySignUIForSign:', 'BlockTextPromptAlertView.text',
+                    'BlockTextPromptAlertView.textViewDidChange:', 'TextView._setBackgroundColor(I)V')),
     Provider('sounds', 'jarlpenguin', library='sfxexitfix',
              sources=(profile.PATCHES / 'jarlpenguin/sounds/sfxexitfix.c',),
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),

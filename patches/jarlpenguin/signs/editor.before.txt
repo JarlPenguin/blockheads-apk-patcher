@@ -1,0 +1,15 @@
+.method public _setBackgroundColor(I)V
+    .locals 1
+
+    .prologue
+    .line 273
+    invoke-super {p0, p1}, Lcom/apportable/ui/View;->_setBackgroundColor(I)V
+
+    .line 274
+    iget-object v0, p0, Lcom/apportable/ui/TextView;->mTextView:Lcom/apportable/ui/TextView$EditText;
+
+    invoke-virtual {v0, p1}, Lcom/apportable/ui/TextView$EditText;->setBackgroundColor(I)V
+
+    .line 275
+    return-void
+.end method

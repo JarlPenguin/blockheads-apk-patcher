@@ -1,0 +1,75 @@
+.method public _setBackgroundColor(I)V
+    .locals 5
+
+    .prologue
+    .line 273
+    invoke-super {p0, p1}, Lcom/apportable/ui/View;->_setBackgroundColor(I)V
+
+    .line 274
+    iget-object v0, p0, Lcom/apportable/ui/TextView;->mTextView:Lcom/apportable/ui/TextView$EditText;
+
+    invoke-virtual {v0, p1}, Lcom/apportable/ui/TextView$EditText;->setBackgroundColor(I)V
+
+    # The shared loader tolerates unavailable libraries. Keep ordinary editors usable.
+    :try_start_sign
+    invoke-static {}, Lcom/apportable/ui/TextView;->signfixIsCreatingSign()Z
+    move-result v1
+    :try_end_sign
+    .catch Ljava/lang/UnsatisfiedLinkError; {:try_start_sign .. :try_end_sign} :sign_unavailable
+
+    if-eqz v1, :cond_0
+
+    const/16 v1, 0x31
+
+    invoke-virtual {v0, v1}, Lcom/apportable/ui/TextView$EditText;->setGravity(I)V
+
+    invoke-virtual {v0}, Landroid/widget/TextView;->getPaint()Landroid/text/TextPaint;
+
+    move-result-object v1
+
+    const/4 v2, 0x1
+
+    invoke-virtual {v1, v2}, Landroid/graphics/Paint;->setLinearText(Z)V
+
+    invoke-virtual {v1, v2}, Landroid/graphics/Paint;->setSubpixelText(Z)V
+
+    invoke-virtual {p0}, Landroid/view/View;->getLayoutParams()Landroid/view/ViewGroup$LayoutParams;
+
+    move-result-object v2
+
+    if-eqz v2, :cond_0
+
+    iget v2, v2, Landroid/view/ViewGroup$LayoutParams;->width:I
+
+    if-lez v2, :cond_0
+
+    const/16 v3, 0xc
+
+    mul-int/2addr v2, v3
+
+    const/16 v3, 0xb4
+
+    add-int/2addr v2, v3
+
+    const/16 v3, 0x168
+
+    div-int/2addr v2, v3
+
+    invoke-virtual {v0}, Landroid/view/View;->getPaddingTop()I
+
+    move-result v3
+
+    invoke-virtual {v0}, Landroid/view/View;->getPaddingBottom()I
+
+    move-result v4
+
+    invoke-virtual {v0, v2, v3, v2, v4}, Landroid/view/View;->setPadding(IIII)V
+
+    .line 275
+    :cond_0
+    return-void
+
+    :sign_unavailable
+    move-exception v1
+    return-void
+.end method

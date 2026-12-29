@@ -69,6 +69,14 @@ Each build writes this JSON to `<build>/selected/selection.json`. It lists provi
 
 `candidate` is an **experimental baseline**. It keeps `paused-audio`, `audio-wait` and `run-loop` at stock and requires Moyai's `server-directory`, `more-games`, `tls`, `world-credit`, `fonts`, `export` and `drawfix`. Everything else starts at the full control setting. For experiments outside those constraints use `split`. **Restore the full control** with `--profile split` and no `--provider` or `--disable` options.
 
+### Sign editor
+
+`--provider signs=jarlpenguin` selects the [1.7.5 sign port](patches/jarlpenguin/signs/) in `split` or `candidate`. Both presets still use Moyai by default. See the [source record and distribution caveats](patches/integration/README.md).
+
+The port replaces all three upstream sign hooks with a single `libsignfix.so` loaded after `fixes` and before `lan`. It preserves case, wraps at 130 bitmap-font units, and skips unchanged text writes only for marked sign prompts. During sign creation a JNI query enables horizontal centering, proportional side padding and linear/subpixel text measurement. The original three-line check removes only one UTF-16 unit on overflow; a large paste can still exceed three lines or split a surrogate pair.
+
+Use `--disable signs` for the stock comparison and `--profile split` without overrides to restore the control. Test 32 and 33 lowercase `l`s, edits during composition, save/reopen, and an unrelated prompt on both native and translated Android before adopting a new default.
+
 ### World-exit sound effects
 
 `--provider sounds=jarlpenguin` selects [JarlPenguin's exit hook](patches/jarlpenguin/sounds/sfxexitfix.c) in `split` or `candidate`. Both presets default to Moyai's cleanup of looping `loadedSounds`. Use `--disable sounds` for stock behavior. The separate `music` and `paused-audio` switches are unchanged.

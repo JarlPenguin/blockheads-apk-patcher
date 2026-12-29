@@ -1,0 +1,4 @@
+.method private static native signfixIsCreatingSign()Z
+.end method
+
+.method private native textDidChange(ILjava/lang/String;)V
