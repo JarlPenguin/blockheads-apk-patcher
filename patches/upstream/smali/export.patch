@@ -1,0 +1,22 @@
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index f6a0282..667b438 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -73,4 +73,5 @@ cannot play video"</string>
+     <string name="time_remaining_notification">%1$s left</string>
+     <string name="app_id">1017146344255</string>
+     <string name="app_name">The Blockheads</string>
++    <string name="export_world">Export world</string>
+ </resources>
+diff --git a/res/xml/shortcuts.xml b/res/xml/shortcuts.xml
+new file mode 100644
+index 0000000..c2d9c32
+--- /dev/null
++++ b/res/xml/shortcuts.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
++    <shortcut android:icon="@drawable/icon" android:shortcutId="export" android:shortcutShortLabel="@string/export_world">
++        <intent android:action="android.intent.action.VIEW" android:targetClass="moyai.ExportActivity" android:targetPackage="com.noodlecake.blockheads"/>
++    </shortcut>
++</shortcuts>

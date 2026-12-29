@@ -1,0 +1,26 @@
+diff --git a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali
+index 69e7672..6155165 100644
+--- a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali
++++ b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali
+@@ -712,6 +712,10 @@
+ 
+     move-result-object v2
+ 
++    invoke-static {p0, v2}, Lmoyai/Screen;->page(Landroid/app/Activity;Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v2
++
+     const-string v3, "text/html"
+ 
+     const-string v4, "UTF-8"
+@@ -783,6 +791,10 @@
+ 
+     const-string v1, "file:///android_asset/GameResources/instructions/"
+ 
++    invoke-static {p0, v2}, Lmoyai/Screen;->page(Landroid/app/Activity;Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v2
++
+     const-string v3, "text/html"
+ 
+     const-string v4, "UTF-8"

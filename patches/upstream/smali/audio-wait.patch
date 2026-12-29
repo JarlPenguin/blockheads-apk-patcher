@@ -1,0 +1,91 @@
+diff --git a/smali/com/apportable/media/AndroidAudioManager.smali b/smali/com/apportable/media/AndroidAudioManager.smali
+index ff9ed4a..a31e505 100644
+--- a/smali/com/apportable/media/AndroidAudioManager.smali
++++ b/smali/com/apportable/media/AndroidAudioManager.smali
+@@ -318,85 +318,9 @@
+ .end method
+ 
+ .method private waitOnConnection()V
+-    .locals 4
+-
+-    .prologue
+-    .line 152
+-    const/16 v0, 0x190
+-
+-    .line 153
+-    :goto_0
+-    add-int/lit8 v0, v0, -0x1
+-
+-    if-lez v0, :cond_1
+-
+-    iget-boolean v1, p0, Lcom/apportable/media/AndroidAudioManager;->audioManagerServiceFailed:Z
+-
+-    if-nez v1, :cond_1
+-
+-    .line 154
+-    iget-object v1, p0, Lcom/apportable/media/AndroidAudioManager;->audioManagerService:Lcom/apportable/media/AudioManagerService;
+-
+-    if-eqz v1, :cond_0
+-
+-    .line 155
+-    const-string v1, "AndroidAudioManager"
+-
+-    new-instance v2, Ljava/lang/StringBuilder;
+-
+-    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+-
+-    const-string v3, "audioManagerService success with remaining attemps:"
+-
+-    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+-
+-    move-result-object v2
+-
+-    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+-
+-    move-result-object v0
+-
+-    invoke-static {v1, v0}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;)I
++    .locals 0
+ 
+-    .line 166
+-    :goto_1
+     return-void
+-
+-    .line 159
+-    :cond_0
+-    const-wide/16 v2, 0x5
+-
+-    :try_start_0
+-    invoke-static {v2, v3}, Ljava/lang/Thread;->sleep(J)V
+-    :try_end_0
+-    .catch Ljava/lang/InterruptedException; {:try_start_0 .. :try_end_0} :catch_0
+-
+-    goto :goto_0
+-
+-    .line 160
+-    :catch_0
+-    move-exception v1
+-
+-    goto :goto_0
+-
+-    .line 164
+-    :cond_1
+-    const/4 v0, 0x1
+-
+-    iput-boolean v0, p0, Lcom/apportable/media/AndroidAudioManager;->audioManagerServiceFailed:Z
+-
+-    .line 165
+-    const-string v0, "AndroidAudioManager"
+-
+-    const-string v1, "Failed waiting for AudioManagerService!"
+-
+-    invoke-static {v0, v1}, Landroid/util/Log;->e(Ljava/lang/String;Ljava/lang/String;)I
+-
+-    goto :goto_1
+ .end method
+ 
+ 

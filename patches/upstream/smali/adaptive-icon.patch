@@ -1,0 +1,13 @@
+diff --git a/res/drawable-anydpi-v26/icon.xml b/res/drawable-anydpi-v26/icon.xml
+new file mode 100644
+index 0000000..3c703ca
+--- /dev/null
++++ b/res/drawable-anydpi-v26/icon.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
++    <background android:drawable="@android:color/transparent"/>
++    <foreground>
++        <inset android:drawable="@drawable/icon_adaptive" android:inset="16.67%"/>
++    </foreground>
++</adaptive-icon>

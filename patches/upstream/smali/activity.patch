@@ -1,0 +1,75 @@
+diff --git a/smali/com/apportable/activity/VerdeActivity.smali b/smali/com/apportable/activity/VerdeActivity.smali
+index e342283..0f33ac9 100644
+--- a/smali/com/apportable/activity/VerdeActivity.smali
++++ b/smali/com/apportable/activity/VerdeActivity.smali
+@@ -985,61 +985,33 @@
+     return v0
+ .end method
+ 
+-.method public getSplashScreenHeight()I
++.method public onBackPressed()V
+     .locals 1
+ 
+-    .prologue
+-    .line 985
+-    invoke-static {}, Lcom/apportable/app/VerdeApplication;->getApplication()Lcom/apportable/app/VerdeApplication;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Lcom/apportable/app/VerdeApplication;->getWindowManager()Landroid/view/WindowManager;
++    const/4 v0, 0x1
+ 
+-    move-result-object v0
++    invoke-virtual {p0, v0}, Lcom/apportable/activity/VerdeActivity;->moveTaskToBack(Z)Z
+ 
+-    invoke-interface {v0}, Landroid/view/WindowManager;->getDefaultDisplay()Landroid/view/Display;
++    return-void
++.end method
+ 
+-    move-result-object v0
++.method public getSplashScreenHeight()I
++    .locals 1
+ 
+-    invoke-virtual {v0}, Landroid/view/Display;->getHeight()I
++    invoke-static {}, Lmoyai/Screen;->height()I
+ 
+     move-result v0
+ 
+-    int-to-float v0, v0
+-
+-    .line 986
+-    float-to-int v0, v0
+-
+     return v0
+ .end method
+ 
+ .method public getSplashScreenWidth()I
+     .locals 1
+ 
+-    .prologue
+-    .line 979
+-    invoke-static {}, Lcom/apportable/app/VerdeApplication;->getApplication()Lcom/apportable/app/VerdeApplication;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Lcom/apportable/app/VerdeApplication;->getWindowManager()Landroid/view/WindowManager;
+-
+-    move-result-object v0
+-
+-    invoke-interface {v0}, Landroid/view/WindowManager;->getDefaultDisplay()Landroid/view/Display;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Landroid/view/Display;->getWidth()I
++    invoke-static {}, Lmoyai/Screen;->width()I
+ 
+     move-result v0
+ 
+-    int-to-float v0, v0
+-
+-    .line 980
+-    float-to-int v0, v0
+-
+     return v0
+ .end method
+ 

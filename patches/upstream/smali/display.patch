@@ -1,0 +1,13 @@
+diff --git a/smali/com/apportable/ui/Window$WindowDialog.smali b/smali/com/apportable/ui/Window$WindowDialog.smali
+index 7c707e1..5b053ab 100644
+--- a/smali/com/apportable/ui/Window$WindowDialog.smali
++++ b/smali/com/apportable/ui/Window$WindowDialog.smali
+@@ -190,6 +190,8 @@
+ 
+     invoke-virtual {v0, v1}, Landroid/view/Window;->setSoftInputMode(I)V
+ 
++    invoke-static {v0}, Lmoyai/Screen;->cover(Landroid/view/Window;)V
++
+     .line 87
+     return-void
+ .end method

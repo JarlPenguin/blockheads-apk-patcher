@@ -1,0 +1,28 @@
+diff --git a/smali/com/apportable/MainThread.smali b/smali/com/apportable/MainThread.smali
+index e6e5d00..3c4b6ec 100644
+--- a/smali/com/apportable/MainThread.smali
++++ b/smali/com/apportable/MainThread.smali
+@@ -8,7 +8,7 @@
+ 
+ .field private static mHandler:Landroid/os/Handler;
+ 
+-.field private static mInNative:Z
++.field public static mInNative:Z
+ 
+ .field private static mStarted:Z
+ 
+diff --git a/smali/com/apportable/utils/RunLoop$1.smali b/smali/com/apportable/utils/RunLoop$1.smali
+index dd07197..374962e 100644
+--- a/smali/com/apportable/utils/RunLoop$1.smali
++++ b/smali/com/apportable/utils/RunLoop$1.smali
+@@ -34,6 +34,10 @@
+     .locals 2
+ 
+     .prologue
++    sget-boolean v0, Lcom/apportable/MainThread;->mInNative:Z
++
++    if-eqz v0, :cond_0
++
+     .line 30
+     invoke-static {}, Lcom/apportable/utils/RunLoop;->access$100()Landroid/os/Handler;
+ 

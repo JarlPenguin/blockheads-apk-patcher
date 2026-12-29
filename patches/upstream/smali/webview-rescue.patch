@@ -1,0 +1,21 @@
+diff --git a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$BlockheadsWebViewClient.smali b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$BlockheadsWebViewClient.smali
+index 220c656..a67892b 100644
+--- a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$BlockheadsWebViewClient.smali
++++ b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$BlockheadsWebViewClient.smali
+@@ -43,6 +43,16 @@
+ 
+ 
+ # virtual methods
++.method public onRenderProcessGone(Landroid/webkit/WebView;Landroid/webkit/RenderProcessGoneDetail;)Z
++    .locals 1
++
++    invoke-static {p1}, Lmoyai/Screen;->gone(Landroid/webkit/WebView;)Z
++
++    move-result v0
++
++    return v0
++.end method
++
+ .method public onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V
+     .locals 2
+ 

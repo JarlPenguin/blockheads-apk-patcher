@@ -1,0 +1,17 @@
+diff --git a/smali/com/apportable/activity/BackgroundLibraryLoader.smali b/smali/com/apportable/activity/BackgroundLibraryLoader.smali
+index e70369b..26c2d57 100644
+--- a/smali/com/apportable/activity/BackgroundLibraryLoader.smali
++++ b/smali/com/apportable/activity/BackgroundLibraryLoader.smali
+@@ -279,8 +279,11 @@
+     .line 104
+     invoke-interface {p1}, Ljava/lang/Runnable;->run()V
+ 
+-    .line 106
++    return-void
++
+     :cond_0
++    invoke-static {}, Lcom/apportable/activity/VerdeActivity;->terminateProcess()V
++
+     return-void
+ .end method
+ 

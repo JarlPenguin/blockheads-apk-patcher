@@ -1,0 +1,75 @@
+diff --git a/smali/com/apportable/gl/GLSurfaceView$1$1.smali b/smali/com/apportable/gl/GLSurfaceView$1$1.smali
+index c5e7fe7..a16a1ad 100644
+--- a/smali/com/apportable/gl/GLSurfaceView$1$1.smali
++++ b/smali/com/apportable/gl/GLSurfaceView$1$1.smali
+@@ -37,7 +37,7 @@
+ 
+ # virtual methods
+ .method public run()V
+-    .locals 1
++    .locals 2
+ 
+     .prologue
+     .line 98
+@@ -45,8 +45,18 @@
+ 
+     iget-object v0, v0, Lcom/apportable/gl/GLSurfaceView$1;->this$0:Lcom/apportable/gl/GLSurfaceView;
+ 
++    :goto_0
+     invoke-virtual {v0}, Lcom/apportable/gl/GLSurfaceView;->readySurface()V
+ 
++    iget-boolean v1, v0, Lcom/apportable/gl/GLSurfaceView;->mHaveEglSurface:Z
++
++    if-nez v1, :cond_0
++
++    invoke-static {}, Lcom/apportable/utils/RunLoop;->processMessages()V
++
++    goto :goto_0
++
++    :cond_0
+     .line 99
+     return-void
+ .end method
+diff --git a/smali/com/apportable/gl/GLSurfaceView$1.smali b/smali/com/apportable/gl/GLSurfaceView$1.smali
+index 9f5ff7d..57fd720 100644
+--- a/smali/com/apportable/gl/GLSurfaceView$1.smali
++++ b/smali/com/apportable/gl/GLSurfaceView$1.smali
+@@ -58,6 +58,25 @@
+ 
+     invoke-virtual {v0}, Lcom/apportable/gl/GLSurfaceView;->readySurface()V
+ 
++    iget-object v0, p0, Lcom/apportable/gl/GLSurfaceView$1;->this$0:Lcom/apportable/gl/GLSurfaceView;
++
++    invoke-virtual {v0}, Lcom/apportable/gl/GLSurfaceView;->getPrimaryContext()Ljavax/microedition/khronos/egl/EGLContext;
++
++    move-result-object v0
++
++    if-nez v0, :cond_0
++
++    invoke-static {}, Lcom/apportable/MainThread;->getHandler()Landroid/os/Handler;
++
++    move-result-object v0
++
++    const-wide/16 v1, 0x64
++
++    invoke-virtual {v0, p0, v1, v2}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
++
++    return-void
++
++    :cond_0
+     .line 93
+     new-instance v0, Lcom/apportable/gl/GLSurfaceView$1$1;
+ 
+diff --git a/smali/com/apportable/gl/GLSurfaceView.smali b/smali/com/apportable/gl/GLSurfaceView.smali
+index 38c0a15..34447e4 100644
+--- a/smali/com/apportable/gl/GLSurfaceView.smali
++++ b/smali/com/apportable/gl/GLSurfaceView.smali
+@@ -58,7 +58,7 @@
+ 
+ .field private mHaveEglContext:Z
+ 
+-.field private mHaveEglSurface:Z
++.field public mHaveEglSurface:Z
+ 
+ .field private mHeight:I
+ 

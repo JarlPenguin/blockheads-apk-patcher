@@ -1,0 +1,30 @@
+diff --git a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$4.smali b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$4.smali
+index a933779..38bfd48 100644
+--- a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$4.smali
++++ b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView$4.smali
+@@ -120,6 +120,10 @@
+ 
+     move-result-object v2
+ 
++    invoke-static {v2}, Lmoyai/Screen;->shown(Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v2
++
+     invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+ 
+     move-result-object v1
+diff --git a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali
+index 69e7672..6155165 100644
+--- a/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali
++++ b/smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView.smali
+@@ -750,6 +754,10 @@
+ 
+     move-result-object v1
+ 
++    invoke-static {v1}, Lmoyai/Screen;->typed(Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v1
++
+     invoke-virtual {v0, v1}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
+ 
+     .line 233

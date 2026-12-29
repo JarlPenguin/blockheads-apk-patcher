@@ -1,0 +1,48 @@
+diff --git a/smali/com/apportable/activity/VerdeActivity.smali b/smali/com/apportable/activity/VerdeActivity.smali
+index e342283..0f33ac9 100644
+--- a/smali/com/apportable/activity/VerdeActivity.smali
++++ b/smali/com/apportable/activity/VerdeActivity.smali
+@@ -1642,43 +1616,7 @@
+     .line 529
+     invoke-super {p0}, Landroid/app/Activity;->onPause()V
+ 
+-    .line 531
+-    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+-
+-    const/16 v1, 0x13
+-
+-    if-lt v0, v1, :cond_0
+-
+-    .line 536
+-    invoke-static {}, Lcom/apportable/MainThread;->getThread()Ljava/lang/Thread;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v0}, Ljava/lang/Thread;->interrupt()V
+-
+-    .line 539
+-    :cond_0
+-    iget-object v0, p0, Lcom/apportable/activity/VerdeActivity;->mLibraryLoader:Lcom/apportable/activity/BackgroundLibraryLoader;
+-
+-    invoke-virtual {v0}, Lcom/apportable/activity/BackgroundLibraryLoader;->isLoaded()Z
+-
+-    move-result v0
+-
+-    if-eqz v0, :cond_1
+-
+-    invoke-static {}, Lcom/apportable/app/SplashScreen;->isShown()Z
+-
+-    move-result v0
+-
+-    if-eqz v0, :cond_1
+-
+-    .line 548
+-    const/4 v0, 0x0
+-
+-    invoke-static {v0}, Ljava/lang/System;->exit(I)V
+-
+     .line 551
+-    :cond_1
+     iget-object v0, p0, Lcom/apportable/activity/VerdeActivity;->mLibraryLoader:Lcom/apportable/activity/BackgroundLibraryLoader;
+ 
+     new-instance v1, Lcom/apportable/activity/VerdeActivity$9;

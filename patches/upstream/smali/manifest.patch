@@ -1,0 +1,55 @@
+diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+index 787c8f9..6812d8a 100644
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -8,7 +8,7 @@
+     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+     <uses-permission android:name="com.android.vending.BILLING"/>
+     <supports-screens android:largeScreens="true" android:normalScreens="true" android:resizeable="true" android:smallScreens="false"/>
+-    <application android:debuggable="false" android:hardwareAccelerated="false" android:hasCode="true" android:icon="@drawable/icon" android:isGame="true" android:label="@string/app_name" android:largeHeap="true" android:name="com.apportable.app.VerdeApplication" android:theme="@style/FullScreenActivity">
++    <application android:allowAudioPlaybackCapture="true" android:hasFragileUserData="true" android:multiArch="true" android:use32bitAbi="true" android:usesCleartextTraffic="true" android:debuggable="false" android:hardwareAccelerated="false" android:hasCode="true" android:icon="@drawable/icon" android:isGame="true" android:label="@string/app_name" android:largeHeap="true" android:name="com.apportable.app.VerdeApplication" android:theme="@style/FullScreenActivity">
+         <meta-data android:name="android.max_aspect" android:value="2.1"/>
+         <meta-data android:name="android.app.libs" android:value="v cxx System icu CoreFoundation xml2 CommonCrypto Security SystemConfiguration CFNetwork Foundation GraphicsServices CoreGraphics BridgeKit OpenAL gles_apportable pango CoreText CoreAudio AudioFile AudioUnit AudioToolbox NoodleFoundation NoodleCompatibility Application"/>
+         <meta-data android:name="android.app.lib_name" android:value="Application"/>
+@@ -23,25 +23,19 @@
+         <meta-data android:name="apportable.orientation" android:value="portrait"/>
+         <meta-data android:name="apportable.opengles2" android:value="true"/>
+         <meta-data android:name="apportable.opengles.fast_color" android:value="true"/>
+-        <meta-data android:name="apportable.abi_list" android:value="armv7a"/>
++        <meta-data android:name="apportable.abi_list" android:value="armv7a arm64-v8a x86_64"/>
+         <meta-data android:name="com.google.android.gms.version" android:value="@integer/google_play_services_version"/>
+         <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize" android:exported="false" android:name="com.google.android.gms.ads.AdActivity" android:theme="@android:style/Theme.Translucent"/>
+         <activity android:excludeFromRecents="true" android:exported="false" android:name="com.google.android.gms.auth.api.signin.internal.SignInHubActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+         <service android:exported="true" android:name="com.google.android.gms.auth.api.signin.RevocationBoundService" android:permission="com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION"/>
+         <activity android:exported="false" android:name="com.google.android.gms.common.api.GoogleApiActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+         <meta-data android:name="com.google.android.gms.games.APP_ID" android:value="@string/app_id"/>
+-        <activity android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale" android:label="@string/app_name" android:launchMode="singleTask" android:name="com.apportable.activity.VerdeActivity" android:screenOrientation="portrait" android:windowSoftInputMode="adjustNothing">
++        <activity android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|density|layoutDirection|colorMode" android:label="@string/app_name" android:launchMode="singleTask" android:name="com.apportable.activity.VerdeActivity" android:windowSoftInputMode="adjustNothing">
+             <intent-filter>
+                 <action android:name="android.intent.action.VIEW"/>
+                 <category android:name="android.intent.category.DEFAULT"/>
+                 <category android:name="android.intent.category.BROWSABLE"/>
+-                <data android:scheme="theblockheads.net/join"/>
+-            </intent-filter>
+-            <intent-filter>
+-                <action android:name="android.intent.action.VIEW"/>
+-                <category android:name="android.intent.category.DEFAULT"/>
+-                <category android:name="android.intent.category.BROWSABLE"/>
+-                <data android:scheme="theblockheads.net/join"/>
++                <data android:scheme="blockheads"/>
+             </intent-filter>
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN"/>
+@@ -55,9 +49,12 @@
+                 <category android:name="android.intent.category.DEFAULT"/>
+                 <category android:name="android.intent.category.BROWSABLE"/>
+                 <data android:host="theblockheads.net" android:scheme="http"/>
++                <data android:host="theblockheads.net" android:scheme="https"/>
+                 <data android:host="blockheads.noodlecake.com" android:scheme="http"/>"
+ </intent-filter>
++            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+         </activity>
++        <activity android:configChanges="density|keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode" android:excludeFromRecents="true" android:exported="false" android:label="@string/export_world" android:name="moyai.ExportActivity" android:process=":export" android:taskAffinity="" android:theme="@android:style/Theme.DeviceDefault.Light.Panel"/>
+         <service android:exported="false" android:name="com.apportable.media.AudioManagerService"/>
+         <service android:name="com.apportable.iap.BillingService"/>
+         <receiver android:name="com.apportable.iap.BillingReceiver">

@@ -1,0 +1,31 @@
+diff --git a/smali/com/apportable/gl/GLSurfaceView.smali b/smali/com/apportable/gl/GLSurfaceView.smali
+index 38c0a15..34447e4 100644
+--- a/smali/com/apportable/gl/GLSurfaceView.smali
++++ b/smali/com/apportable/gl/GLSurfaceView.smali
+@@ -799,18 +799,23 @@
+     :try_start_4
+     iget-object v5, p0, Lcom/apportable/gl/GLSurfaceView;->mLock:Ljava/lang/Object;
+ 
+-    invoke-virtual {v5}, Ljava/lang/Object;->wait()V
++    const-wide/16 v0, 0x32
++
++    invoke-virtual {v5, v0, v1}, Ljava/lang/Object;->wait(J)V
+     :try_end_4
+     .catch Ljava/lang/InterruptedException; {:try_start_4 .. :try_end_4} :catch_1
+     .catchall {:try_start_4 .. :try_end_4} :catchall_0
+ 
+-    goto/16 :goto_0
++    :goto_3
++    monitor-exit v6
++
++    return-void
+ 
+     .line 647
+     :catch_1
+     move-exception v5
+ 
+-    goto/16 :goto_0
++    goto :goto_3
+ 
+     .line 665
+     :cond_7
