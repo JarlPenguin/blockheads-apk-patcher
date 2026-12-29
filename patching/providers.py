@@ -43,6 +43,11 @@ class Provider:
 # lives outside both authors' source trees and is never selected by a preset.
 FIXTURE = profile.ROOT / 'tests/fixtures/back'
 PROVIDERS = (
+    Provider('sounds', 'jarlpenguin', library='sfxexitfix',
+             sources=(profile.PATCHES / 'jarlpenguin/sounds/sfxexitfix.c',),
+             cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
+             initialization=('constructor',), after=('fixes',), before=('lan',),
+             hooks=('GameView.actuallyDoExitWorldRightNowReallyNow',)),
     Provider('back-button', 'fixture', library='backfixture',
              sources=(FIXTURE / 'probe.c',), cflags=('-Wall', '-Werror'),
              initialization=('constructor', 'JNI_OnLoad'),

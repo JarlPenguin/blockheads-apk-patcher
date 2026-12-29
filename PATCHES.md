@@ -55,7 +55,7 @@ The ABI declarations, `Screen.start` and `Screen.fixes` stay in place. LAN uses 
 
 ## Choose an implementation
 
-`--provider FEATURE=NAME` selects one owner for the entire feature. `moyai` uses the existing implementation; `stock` omits its edits and is equivalent to `--disable FEATURE`. A feature can be specified only once. `upstream` rejects all overrides. The only additional provider so far is the explicit `back-button=fixture` test below.
+`--provider FEATURE=NAME` selects one owner for the entire feature. `moyai` uses the existing implementation; `stock` omits its edits and is equivalent to `--disable FEATURE`. A feature can be specified only once. `upstream` rejects all overrides.
 
 Inspect a selection without an APK or SDK:
 
@@ -69,7 +69,15 @@ Each build writes this JSON to `<build>/selected/selection.json`. It lists provi
 
 `candidate` is an **experimental baseline**. It keeps `paused-audio`, `audio-wait` and `run-loop` at stock and requires Moyai's `server-directory`, `more-games`, `tls`, `world-credit`, `fonts`, `export` and `drawfix`. Everything else starts at the full control setting. For experiments outside those constraints use `split`. **Restore the full control** with `--profile split` and no `--provider` or `--disable` options.
 
-### Test the replacement and rollback
+### World-exit sound effects
+
+`--provider sounds=jarlpenguin` selects [JarlPenguin's exit hook](patches/jarlpenguin/sounds/sfxexitfix.c) in `split` or `candidate`. Both presets default to Moyai's cleanup of looping `loadedSounds`. Use `--disable sounds` for stock behavior. The separate `music` and `paused-audio` switches are unchanged.
+
+The replacement retains the four weather sources before the original exit runs. Afterward it stops cached effects, including one-shots and both multi-sound collections, and marks the weather sources paused so a new world can resume them. This covers every effect in those caches, including any UI effect started during exit. The MP3 player is separate. Check menu audio and immediate re-entry after ordinary and disconnect-driven exits before changing defaults.
+
+The [original source](patches/integration/README.md) describes its 1.7.5 loader. Here `Screen.fixes` loads `libsfxexitfix.so` once via the provider registry. No separate smali patch is needed.
+
+### Test the Back replacement and rollback
 
 Use the same folder for these three builds to exercise cache invalidation. Keep the output APKs separate. `--x86` includes ARMv7, ARM64 and x86-64; use the same flags for all three.
 
