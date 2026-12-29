@@ -53,6 +53,47 @@ These switches are for experiments. Disabling fonts can bring back crashes on ne
 
 The ABI declarations, `Screen.start` and `Screen.fixes` stay in place. LAN uses the activity reference from `Screen.start` even when `display` is off. The welcome page's own cutout handling belongs to `webview-insets`. Disabling all features still leaves the translation infrastructure.
 
+## Choose an implementation
+
+`--provider FEATURE=NAME` selects one owner for the entire feature. `moyai` uses the existing implementation; `stock` omits its edits and is equivalent to `--disable FEATURE`. A feature can be specified only once. `upstream` rejects all overrides. The only additional provider so far is the explicit `back-button=fixture` test below.
+
+Inspect a selection without an APK or SDK:
+
+```sh
+python build_split.py --show-selection
+python build_split.py --profile candidate --show-selection
+python build_split.py --provider back-button=fixture --show-selection
+```
+
+Each build writes this JSON to `<build>/selected/selection.json`. It lists providers, omitted upstream features, binary groups, library order, hook owners, and selected modules with their inputs and requirements. The report describes the requested build. Successful packaging and runtime checks are separate steps.
+
+`candidate` is an **experimental baseline**. It keeps `paused-audio`, `audio-wait` and `run-loop` at stock and requires Moyai's `server-directory`, `more-games`, `tls`, `world-credit`, `fonts`, `export` and `drawfix`. Everything else starts at the full control setting. For experiments outside those constraints use `split`. **Restore the full control** with `--profile split` and no `--provider` or `--disable` options.
+
+### Test the replacement and rollback
+
+Use the same folder for these three builds to exercise cache invalidation. Keep the output APKs separate. `--x86` includes ARMv7, ARM64 and x86-64; use the same flags for all three.
+
+```sh
+python build_split.py --apk The_Blockheads-1.7.6.apk --x86 --build build/back --disable back-button --out build/back-off.apk
+python build_split.py --apk The_Blockheads-1.7.6.apk --x86 --build build/back --provider back-button=fixture --out build/back-test.apk
+python build_split.py --apk The_Blockheads-1.7.6.apk --x86 --build build/back --profile split --out build/back-control.apk
+python tests/check_fixture.py build/back-control.apk build/back-off.apk build/back-test.apk
+```
+
+The [fixture](tests/fixtures/back/) replaces the Back method in `VerdeActivity` while retaining the separately selected splash getters. The replacement calls a Java helper that checks a native flag before moving the task to the background. The helper logs a missing library (possible during early startup) or incomplete initialization. The flag requires the ARM constructor followed by `JNI_OnLoad`. The fixture is for local testing only; `candidate` rejects it.
+
+The checker compares uncompressed entries and compression methods outside signatures. It checks the extra JNI declaration, ARM library, translator proxies and runtime exports. It cannot establish whether the OS actually loaded them. Verify signing and alignment separately.
+
+## Adding a provider
+
+1. Record the source, notices, changes and distribution status in the [module inventory](patches/integration/README.md). Put standalone ports under [patches/jarlpenguin/](patches/jarlpenguin/README.md) and adapters under `patches/integration/`. Keep both out of `patches/*.c` and `export/`.
+2. Add one `Provider` in [patching/providers.py](patching/providers.py). Declare its C sources, **all project headers**, flags and link libraries, Java files, resource copies, checked edits and hook targets together. `requires` and `conflicts` use exact `feature=provider` pairs. `before` and `after` are library names without `lib` or `.so`. The five upstream positions remain usable as anchors even if a library is omitted. A dependency on a specific implementation also needs `requires`.
+3. For each decoded change, supply exact before/after files against the 1.7.6 intermediate with the replaced upstream feature omitted. All [edits](patching/edits.py) see that same intermediate. Each anchor must occur once. Overlapping spans, duplicate methods or labels, malformed XML and resource overwrites fail. Register shared callback or method ownership in `hooks`; merge competing edits in one reviewed adapter. Apktool and D8 still need to validate the result.
+4. Build one ARMv7 library per native provider. Declare `initialization` as `('constructor',)`, `('JNI_OnLoad',)` or both in execution order. Declare new native methods as `package/Class.method(parameters)return` in `jni`, using DEX descriptors. The builder scans both game and helper DEX files, rejects new duplicate classes, and checks new declarations against exported JNI symbols. New dynamic `RegisterNatives` bindings need separate support and review. Keep the single `Screen.fixes` loader; omit per-port loader hunks.
+5. Test the full, stock and replacement selections, including reuse of one build directory. Check both ABI paths and the control rollback. Keep behavior changes separate from the first working port.
+
+The reviewed shared targets are `EvolutionViewController.drawFrame` (display then join-link) and `LoadWorldUI.optionsButton:` / `windowInfoChanged:` (LAN then export). All three chains call their predecessors. Other duplicate hook claims and load cycles fail. Review registration-table parsing and the chain list on every upstream sync. The report reflects declared or recognized targets; verify actual method encodings, previous calls and field access separately for each port.
+
 ## Keeping the split in sync
 
 - [Native](patching/native.py): each `.inc` contains the implementation and its `JNI_OnLoad` registration, separated by a marker. The composer keeps the original order and builds one `libfixes.so`. Standalone libraries still use the original C files.

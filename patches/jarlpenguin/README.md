@@ -1,0 +1,17 @@
+# Standalone ports
+
+This directory is reserved for independently testable implementations from
+[JarlPenguin/blockheads-android-patches](https://github.com/JarlPenguin/blockheads-android-patches).
+There are no imported modules or assets yet.
+
+Use `<feature>/` for the feature's own sources, decoded edits and tests. Keep
+Moyai headers, `moyai.Screen`, loader changes and other fork-specific adapters
+in [the integration layer](../integration/README.md). Pass values or callbacks
+into the standalone code where needed. Add `common/` only when independently
+tested ports actually share a helper.
+
+For each import, preserve the original notices and record the exact source
+revision and paths, applicable terms, local changes, dependencies and review
+status in the inventory. Check `jni/Android.mk` and `jni/Application.mk`
+before selecting compiler and linker options. Build from source. Carry over
+the original behavior first; record later improvements separately.
