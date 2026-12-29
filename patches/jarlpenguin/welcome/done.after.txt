@@ -1,0 +1,20 @@
+    .line 157
+    iget-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView$4;->this$0:Lcom/noodlecake/noodlewebview/BlockheadsWebView;
+
+    iget-object v1, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView$4;->this$0:Lcom/noodlecake/noodlewebview/BlockheadsWebView;
+
+    invoke-static {v1}, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->access$600(Lcom/noodlecake/noodlewebview/BlockheadsWebView;)Landroid/widget/EditText;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Landroid/widget/EditText;->getText()Landroid/text/Editable;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Ljava/lang/Object;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {v1}, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->wmWrapForDisplay(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1

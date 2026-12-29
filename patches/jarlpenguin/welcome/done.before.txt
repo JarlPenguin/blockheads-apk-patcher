@@ -1,0 +1,40 @@
+    .line 157
+    iget-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView$4;->this$0:Lcom/noodlecake/noodlewebview/BlockheadsWebView;
+
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "<div id=\"messageContent\">"
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    iget-object v2, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView$4;->this$0:Lcom/noodlecake/noodlewebview/BlockheadsWebView;
+
+    invoke-static {v2}, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->access$600(Lcom/noodlecake/noodlewebview/BlockheadsWebView;)Landroid/widget/EditText;
+
+    move-result-object v2
+
+    invoke-virtual {v2}, Landroid/widget/EditText;->getText()Landroid/text/Editable;
+
+    move-result-object v2
+
+    invoke-virtual {v2}, Ljava/lang/Object;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    const-string v2, "</div>"
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1

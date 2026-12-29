@@ -1,0 +1,7 @@
+
+    iput-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->footer:Ljava/lang/String;
+
+    .line 225
+    iget-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->webView:Landroid/webkit/WebView;
+
+    const-string v1, "file:///android_asset/GameResources/instructions/"

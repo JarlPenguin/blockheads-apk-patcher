@@ -1,0 +1,26 @@
+
+    iput-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->footer:Ljava/lang/String;
+
+    iget-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->content:Ljava/lang/String;
+
+    invoke-static {v0}, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->wmExtractMessage(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_3
+
+    iget-object v1, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->editView:Landroid/widget/EditText;
+
+    invoke-virtual {v1, v0}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
+
+    invoke-static {v0}, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->wmWrapForDisplay(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->content:Ljava/lang/String;
+
+    .line 225
+    :cond_3
+    iget-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->webView:Landroid/webkit/WebView;
+
+    const-string v1, "file:///android_asset/GameResources/instructions/"

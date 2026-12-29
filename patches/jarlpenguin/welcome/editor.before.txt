@@ -1,0 +1,39 @@
+
+    invoke-virtual/range {v0 .. v5}, Landroid/webkit/WebView;->loadDataWithBaseURL(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+
+    .line 227
+    iget-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->content:Ljava/lang/String;
+
+    invoke-virtual {v0}, Ljava/lang/String;->length()I
+
+    move-result v0
+
+    const/16 v1, 0x21
+
+    if-le v0, v1, :cond_3
+
+    .line 228
+    iget-object v0, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->editView:Landroid/widget/EditText;
+
+    iget-object v1, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->content:Ljava/lang/String;
+
+    const/16 v2, 0x1a
+
+    iget-object v3, p0, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->content:Ljava/lang/String;
+
+    invoke-virtual {v3}, Ljava/lang/String;->length()I
+
+    move-result v3
+
+    add-int/lit8 v3, v3, -0x7
+
+    invoke-virtual {v1, v2, v3}, Ljava/lang/String;->substring(II)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
+
+    .line 233
+    :cond_3
+    :goto_2
+    return-void

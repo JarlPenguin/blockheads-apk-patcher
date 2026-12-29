@@ -1,0 +1,2 @@
+.method public static native nativeSetWelcomeMessage(Ljava/lang/String;J)V
+.end method

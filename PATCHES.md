@@ -4,7 +4,7 @@ The baseline is Moyai's 1.7.6 patcher at `e7ec883`. The default `split` profile 
 
 ## Offline checks
 
-Run from the repository root with Python 3.10+ and Git. These commands need no APK, Android SDK, JDK or Python dependencies. The sign paste and email rewrite tests also run when a host `cc` is available.
+Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste and email rewrite tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the welcome test assembles the two text helpers and runs them on the JVM with a simulated server echo.
 
 ```sh
 python build_split.py --list-patches
@@ -94,6 +94,14 @@ Use `--disable signs` for the stock comparison and `--profile split` without ove
 The replacement retains the four weather sources before the original exit runs. Afterward it stops cached effects, including one-shots and both multi-sound collections, and marks the weather sources paused so a new world can resume them. This covers every effect in those caches, including any UI effect started during exit. The MP3 player is separate. Check menu audio and immediate re-entry after ordinary and disconnect-driven exits before changing defaults.
 
 The [original source](patches/integration/README.md) describes its 1.7.5 loader. Here `Screen.fixes` loads `libsfxexitfix.so` once via the provider registry. No separate smali patch is needed.
+
+### Server welcome messages
+
+`--provider welcome=jarlpenguin` selects [JarlPenguin's native and WebView changes](patches/jarlpenguin/welcome/) together. `split` and `candidate` default to Moyai's implementation. Use `--disable welcome` for stock. `webview-insets` and `webview-rescue` remain independent.
+
+During welcome page composition, `libwelcomefix.so` suppresses the game's newline conversion and printable-ASCII filter. The editor receives the raw message, including literal `&#65;` and `<br/>`. Done sends the editor text to the existing JNI method before rebuilding the preview. This selection omits Moyai's entity encoder and the calls to `Screen.typed` and `Screen.shown`.
+
+Both the initial page and the preview convert newlines to `<br/>` only when the message contains no `<`. Even `5 < 10` disables conversion, so line breaks can collapse in the WebView. HTML entities can render as characters while remaining literal in the editor. Test two saves and reopens on a disposable server, including blank lines and emoji, before changing defaults. Compare the editor, stored value and displayed page separately.
 
 ### Test the Back replacement and rollback
 

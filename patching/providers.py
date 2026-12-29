@@ -43,6 +43,8 @@ class Provider:
 # lives outside both authors' source trees and is never selected by a preset.
 FIXTURE = profile.ROOT / 'tests/fixtures/back'
 SIGNS = profile.PATCHES / 'jarlpenguin/signs'
+WELCOME = profile.PATCHES / 'jarlpenguin/welcome'
+WEBVIEW = 'smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView'
 PROVIDERS = (
     Provider('email', 'jarlpenguin', library='mailinvitefix',
              sources=(profile.PATCHES / 'jarlpenguin/email/mailinvitefix.c',),
@@ -64,6 +66,19 @@ PROVIDERS = (
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
              initialization=('constructor',), after=('fixes',), before=('lan',),
              hooks=('GameView.actuallyDoExitWorldRightNowReallyNow',)),
+    Provider('welcome', 'jarlpenguin', library='welcomefix',
+             sources=(WELCOME / 'welcomefix.c',),
+             cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
+             initialization=('constructor',), after=('fixes',), before=('lan',),
+             edits=tuple(Edit(WEBVIEW + suffix + '.smali',
+                              WELCOME / f'{part}.before.txt', WELCOME / f'{part}.after.txt')
+                         for part, suffix in (('helpers', ''), ('display', ''),
+                                              ('editor', ''), ('done', '$4'))),
+             hooks=('GameView.viewServerWelcomeMessage:customRules:allowEdit:',
+                    'NSString.stringByReplacingOccurrencesOfString:withString:',
+                    'NSString.componentsSeparatedByCharactersInSet:',
+                    'BlockheadsWebView.onCreate(Landroid/os/Bundle;)V',
+                    'BlockheadsWebView$4.onClick(Landroid/view/View;)V')),
     Provider('back-button', 'fixture', library='backfixture',
              sources=(FIXTURE / 'probe.c',), cflags=('-Wall', '-Werror'),
              initialization=('constructor', 'JNI_OnLoad'),

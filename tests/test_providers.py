@@ -52,9 +52,10 @@ class ProviderTests(unittest.TestCase):
 
     def test_providers_sharing_load_anchors(self):
         ports = {'email=jarlpenguin': 'mailinvitefix', 'signs=jarlpenguin': 'signfix',
-                 'sounds=jarlpenguin': 'sfxexitfix'}
+                 'sounds=jarlpenguin': 'sfxexitfix', 'welcome=jarlpenguin': 'welcomefix'}
         for preset in ('split', 'candidate'):
-            for choices in (*itertools.combinations(ports, 2), tuple(ports)):
+            for choices in itertools.chain.from_iterable(
+                    itertools.combinations(ports, n) for n in range(2, len(ports) + 1)):
                 with self.subTest(preset=preset, choices=choices):
                     plan = providers.resolve(preset, overrides=choices)
                     self.assertEqual(plan, providers.resolve(preset, overrides=choices[::-1]))
@@ -64,6 +65,18 @@ class ProviderTests(unittest.TestCase):
                     for module in plan.modules:
                         for target in module.hooks:
                             self.assertEqual(plan.hooks[target], [f'{module.feature}={module.name}'])
+
+    def test_welcome_with_independent_webview_fixes(self):
+        for insets, rescue in itertools.product((False, True), repeat=2):
+            disabled = [feature for feature, enabled in
+                        [('webview-insets', insets), ('webview-rescue', rescue)] if not enabled]
+            plan = providers.resolve(disable=disabled, overrides=['welcome=jarlpenguin'])
+            diff, _, _ = profile.prepare(self.root, plan.enabled, plan.libraries)
+            patch = diff.read_bytes()
+            self.assertEqual(patch.count(b'Screen;->page('), 2 if insets else 0)
+            self.assertEqual(b'Screen;->gone(' in patch, rescue)
+            self.assertNotIn(b'Screen;->typed(', patch)
+            self.assertNotIn(b'Screen;->shown(', patch)
 
     def test_chains_survive_independent_omissions(self):
         features = ('display', 'join-link', 'lan', 'export', 'drawfix')
