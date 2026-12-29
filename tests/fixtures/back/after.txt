@@ -1,0 +1,9 @@
+.method public onBackPressed()V
+    .locals 0
+
+    invoke-static {p0}, Lfixture/BackFixture;->press(Landroid/app/Activity;)V
+
+    return-void
+.end method
+
+.method public getSplashScreenHeight()I

@@ -22,7 +22,7 @@ def libraries(enabled):
     return [name for name, features in LIBRARIES.items() if features & enabled]
 
 
-def screen_source(enabled):
+def screen_source(enabled, order=None):
     """Keep the upstream class intact in the checkout and edit only a build copy."""
     source = (JAVA / 'Screen.java').read_bytes()
 
@@ -31,7 +31,7 @@ def screen_source(enabled):
 
     if source.count(array(LIBRARIES)) != 1:
         raise ValueError('Screen.java library list changed; review the load order in patching/profile.py')
-    source = source.replace(array(LIBRARIES), array(libraries(enabled)))
+    source = source.replace(array(LIBRARIES), array(libraries(enabled) if order is None else order))
     if 'display' not in enabled:
         # LAN still needs Screen.game, and page() may need root for window measurements.
         start = source.index(b'        cover(a.getWindow());')
@@ -61,7 +61,7 @@ def java_sources(enabled, screen):
     return sorted(java, key=lambda p: p.name)
 
 
-def prepare(build, enabled):
+def prepare(build, enabled, order=None):
     """Return the patch, native sources and Java sources for this build only."""
     unknown = enabled.difference(FEATURES)
     if unknown:
@@ -79,5 +79,5 @@ def prepare(build, enabled):
         fixes.unlink(missing_ok=True)
     sources = [fixes if name == 'fixes' else PATCHES / f'{name}.c' for name in selected]
     screen = generated / 'Screen.java'
-    screen.write_bytes(screen_source(enabled))
+    screen.write_bytes(screen_source(enabled, order))
     return patch, sources, java_sources(enabled, screen)

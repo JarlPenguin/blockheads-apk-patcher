@@ -1,0 +1,209 @@
+"""Resolve one provider per feature before any SDK or build directory is needed."""
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import binary, edits, native, profile
+from .edits import Edit, Resource
+
+
+@dataclass(frozen=True)
+class Provider:
+    feature: str
+    name: str
+    library: str = ''
+    sources: tuple[Path, ...] = ()
+    headers: tuple[Path, ...] = ()
+    cflags: tuple[str, ...] = ()
+    ldlibs: tuple[str, ...] = ()
+    initialization: tuple[str, ...] = ()
+    jni: tuple[str, ...] = ()       # DEX class.method(parameters)return
+    java: tuple[Path, ...] = ()
+    edits: tuple[Edit, ...] = ()
+    resources: tuple[Resource, ...] = ()
+    hooks: tuple[str, ...] = ()
+    requires: tuple[str, ...] = ()  # exact feature=provider pairs
+    conflicts: tuple[str, ...] = ()
+    after: tuple[str, ...] = ()     # library names, when selected
+    before: tuple[str, ...] = ()
+
+    def inputs(self):
+        yield from self.sources
+        yield from self.headers
+        yield from self.java
+        for edit in self.edits:
+            yield edit.before
+            yield edit.after
+        for resource in self.resources:
+            yield resource.source
+
+
+# Explicit registry: no source discovery, no prebuilt libraries. Test material
+# lives outside both authors' source trees and is never selected by a preset.
+FIXTURE = profile.ROOT / 'tests/fixtures/back'
+PROVIDERS = (
+    Provider('back-button', 'fixture', library='backfixture',
+             sources=(FIXTURE / 'probe.c',), cflags=('-Wall', '-Werror'),
+             initialization=('constructor', 'JNI_OnLoad'),
+             jni=('fixture/BackFixture.ready()Z',),
+             java=(FIXTURE / 'BackFixture.java',),
+             edits=(Edit('smali/com/apportable/activity/VerdeActivity.smali',
+                         FIXTURE / 'before.txt', FIXTURE / 'after.txt'),),
+             hooks=('VerdeActivity.onBackPressed()V',), after=('fixes',), before=('lan',)),
+)
+STOCK = {'paused-audio', 'audio-wait', 'run-loop'}
+KEEP = {'server-directory', 'more-games', 'tls', 'world-credit', 'fonts', 'export', 'drawfix'}
+
+# The only reviewed shared hooks, in installation order. Each wrapper saves
+# and calls its predecessor. New chains require an explicit source review.
+CHAINS = {
+    'EvolutionViewController.drawFrame': ['display=moyai', 'join-link=moyai'],
+    'LoadWorldUI.optionsButton:': ['lan=moyai', 'export=moyai'],
+    'LoadWorldUI.windowInfoChanged:': ['lan=moyai', 'export=moyai'],
+}
+
+
+def upstream_hooks(feature, parts):
+    """Read the registration tables, excluding ivar triples."""
+    if feature in native.FEATURES:
+        text = parts[f'{feature}.inc'].split(native.INSTALL)[1].decode()
+    elif feature in ('display', 'lan', 'export', 'drawfix'):
+        lib = 'exportworld' if feature == 'export' else feature
+        text = (profile.PATCHES / f'{lib}.c').read_text(encoding='utf-8')
+        if feature == 'export':
+            selectors = re.findall(r'\{"([\w:]+)", \w+, &orig\w+\}', text)
+            return ['LoadWorldUI.' + s for s in selectors + ['exportWorldButton:']]
+        if feature == 'drawfix':
+            return re.findall(r'\{"(__wrap_\w+)", 0x', text)
+    elif feature == 'back-button':
+        return ['VerdeActivity.onBackPressed()V']
+    else:
+        return []
+    targets = [f'{cls}.{method}' for cls, method in
+               re.findall(r'\{"(\w+)", "([\w:]+)", \w+, (?:&\w+|0)\}', text)]
+    if not targets:
+        raise ValueError(f'Review upstream hook registrations for {feature}')
+    extra = {'join-link': ['VerdeHandleURI'], 'display': ['VerdeGeometryChangedHandler'],
+             'lan': ['BHNetClientMatch.moyaiLook']}
+    return targets + extra.get(feature, [])
+
+
+def load_order(enabled, modules):
+    # Keep all five upstream positions as anchors, even for omitted libraries.
+    previous = None
+    deps = {}
+    for name in profile.LIBRARIES:
+        deps[name] = {previous} if previous else set()
+        previous = name
+    for m in modules:
+        if not m.library:
+            continue
+        if m.library in deps or m.library == 'bhrt' or not re.fullmatch(r'[a-z][a-z0-9_]*', m.library):
+            raise ValueError(f'Invalid or duplicate library: {m.library}')
+        deps[m.library] = set(m.after)
+    for m in modules:
+        if not set(m.before + m.after) <= deps.keys():
+            raise ValueError(f'Unknown load order anchor for {m.feature}')
+        for name in m.before:
+            deps[name].add(m.library)
+    ordered = []
+    while deps:
+        ready = next((n for n, needs in deps.items() if not needs.intersection(deps)), None)
+        if not ready:
+            raise ValueError(f'Library load cycle: {sorted(deps)}')
+        del deps[ready]
+        if ready not in profile.LIBRARIES or profile.LIBRARIES[ready] & enabled:
+            ordered.append(ready)
+    return ordered
+
+
+@dataclass
+class Selection:
+    preset: str
+    providers: dict[str, str]
+    modules: list[Provider]
+    libraries: list[str]
+    hooks: dict[str, list[str]]
+
+    @property
+    def enabled(self):
+        return {f for f, p in self.providers.items() if p == 'moyai'}
+
+    def report(self):
+        return json.dumps({
+            'profile': self.preset, 'providers': self.providers,
+            'test_only': 'fixture' in self.providers.values(),
+            'omitted_upstream': sorted(set(profile.FEATURES) - self.enabled),
+            'binary_groups': [f for f in binary.GROUPS if f in self.enabled],
+            'libraries': self.libraries, 'hooks': self.hooks,
+            'core': ['translator', 'Screen.start', 'Screen.fixes'],
+            'modules': {m.feature: {
+                'library': m.library, 'requires': m.requires, 'conflicts': m.conflicts,
+                'initialization': m.initialization, 'before': m.before, 'after': m.after,
+                'inputs': [p.relative_to(profile.ROOT).as_posix() for p in m.inputs()],
+                'targets': [e.target for e in (*m.edits, *m.resources)],
+                'cflags': m.cflags, 'ldlibs': m.ldlibs, 'jni': m.jni,
+            } for m in self.modules},
+        }, indent=2, sort_keys=True) + '\n'
+
+
+def resolve(preset='split', disable=(), overrides=()):
+    if preset not in ('upstream', 'split', 'candidate'):
+        raise ValueError(f'Unknown profile: {preset}')
+    if preset == 'upstream' and (disable or overrides):
+        raise ValueError('Changing a provider requires the split profile or candidate')
+    choices = {f: 'stock' if preset == 'candidate' and f in STOCK else 'moyai'
+               for f in profile.FEATURES}
+    seen = set()
+    for spec in [*(f'{f}=stock' for f in disable), *overrides]:
+        feature, sep, name = spec.partition('=')
+        if not sep or not name:
+            raise ValueError('Expected --provider FEATURE=PROVIDER')
+        if feature not in choices:
+            raise ValueError(f'unknown patches: {feature}; see --list-patches')
+        if feature in seen:
+            raise ValueError(f'Multiple selections for {feature}')
+        if preset == 'candidate' and (name == 'fixture' or
+                                      (feature in STOCK | KEEP and name != choices[feature])):
+            raise ValueError(f'Unsupported candidate selection: {spec}')
+        seen.add(feature)
+        choices[feature] = name
+
+    selected = {f'{f}={p}' for f, p in choices.items()}
+    modules = []
+    for feature, name in choices.items():
+        if name in ('moyai', 'stock'):
+            continue
+        matches = [m for m in PROVIDERS if (m.feature, m.name) == (feature, name)]
+        if len(matches) != 1:
+            raise ValueError(f'Unknown or duplicate provider: {feature}={name}')
+        m = matches[0]
+        if set(m.requires) - selected or set(m.conflicts) & selected:
+            raise ValueError(f'Unsatisfied requirements or conflicts for {feature}={name}')
+        if (bool(m.library) != bool(m.sources) or bool(m.library) != bool(m.initialization)
+                or set(m.initialization) - {'constructor', 'JNI_OnLoad'}
+                or (not m.library and (m.after or m.before or m.jni))):
+            raise ValueError(f'Incomplete native provider: {feature}')
+        if not (m.library or m.edits or m.resources) or any(p.suffix != '.c' for p in m.sources):
+            raise ValueError(f'Missing implementation or non-C input: {feature}')
+        for path in m.inputs():
+            if not path.is_file():
+                raise ValueError(f'Missing provider input: {path}')
+        modules.append(m)
+    edits.validate(modules)
+    enabled = {f for f, p in choices.items() if p == 'moyai'}
+    order = load_order(enabled, modules)
+    hooks = {}
+    parts = native.split(native.ORIGINAL.read_bytes())
+    for feature in ('display', *native.FEATURES, 'lan', 'drawfix', 'export', 'back-button'):
+        if feature in enabled:
+            for target in upstream_hooks(feature, parts):
+                hooks.setdefault(target, []).append(f'{feature}=moyai')
+    for module in modules:
+        for target in module.hooks:
+            hooks.setdefault(target, []).append(f'{module.feature}={module.name}')
+    for target, owners in hooks.items():
+        if len(owners) > 1 and owners != CHAINS.get(target):
+            raise ValueError(f'Conflicting hooks for {target}: {owners}')
+    return Selection(preset, choices, modules, order, hooks)
