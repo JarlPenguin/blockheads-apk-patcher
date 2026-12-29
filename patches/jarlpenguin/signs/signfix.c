@@ -2,6 +2,7 @@
 // Copyright (C) 2026 JarlPenguin and contributors
 // Adapted 2026-12-29 for 1.7.6: match the void display method and signed
 // char callback signatures, and use the shared post-library load point.
+// 2026-12-29: bound multiline paste handling at composed-character boundaries.
 /*
  * libsignfix.so
  *
@@ -375,15 +376,31 @@ static void my_displaySign(id self, SEL _cmd, id sign) {
 #endif
 }
 
-/* The supplied getter obtains [BitmapFont embossedFont], wraps the text at
-   the configured width (130 by default), counts newline-separated lines, removes one trailing input
-   character and wraps again if there are more than three lines, then invokes
-   its stored callback. Its final uppercaseString is the Android sign bug.
-   Preserve all earlier steps and the callback for sign prompts. */
+/* NSRange is returned indirectly on ARMv7. Use the struct-return dispatcher
+   so the receiver and selector follow the hidden return buffer. */
+static BHRange (*sendRange)(id, SEL, uint32_t);
+static SEL composedAt;
+
+static uint32_t clusterStart(id raw, uint32_t index) {
+    BHRange cluster = sendRange(raw, composedAt, index);
+    return cluster.location <= index ? cluster.location : 0;
+}
+
+static id wrapIfFits(id font, id raw, uint32_t length, uint32_t keep) {
+    BHRange prefix = {0, keep};
+    id text = keep == length ? raw : MSG_id_range(raw, g_selSubstring, prefix);
+    id wrapped = MSG_id_id_u32(font, g_selWrap, text, SIGNFIX_WRAP_WIDTH);
+    id lines = MSG_id_id(wrapped, g_selComponents, g_newline);
+    uint32_t count = (uint32_t)(uintptr_t)MSG_id(lines, g_selCount);
+    return count && count <= 3 ? wrapped : NULL;
+}
+
+#include "paste.h"
+
+/* Only the sign getter fits a prefix. Invoke the stored callback once,
+   after the wrapper has finished testing candidate lengths. */
 static id my_text(id self, SEL _cmd) {
-    id font, textView, raw, wrapped, lines, callback;
-    uint32_t count, length;
-    BHRange range;
+    id font, textView, raw, wrapped, callback;
 
     if (!isSignPrompt(self))
         return ((id (*)(id, SEL))g_origText)(self, _cmd);
@@ -391,47 +408,7 @@ static id my_text(id self, SEL _cmd) {
     font = MSG_id((id)g_bitmapFont, g_selEmbossedFont);
     textView = MSG_id(self, g_selTextView);
     raw = MSG_id(textView, g_selText);
-    wrapped = MSG_id_id_u32(font, g_selWrap, raw, SIGNFIX_WRAP_WIDTH);
-#if SIGNFIX_VERBOSE
-    /* The editor can also wrap visually. Capture the actual native wrapper
-       output so a displayed line break is not mistaken for an inserted one.
-       Probe the view's 138-wide frame value without changing the active wrap.
-       Compile with -DSIGNFIX_VERBOSE=1 only while investigating a sign. */
-    LOGV("wrap %u: raw=%s wrapped=%s", (unsigned)SIGNFIX_WRAP_WIDTH,
-         MSG_str(raw, g_selUTF8String), MSG_str(wrapped, g_selUTF8String));
-    LOGV("wrap 138 probe: %s", MSG_str(
-         MSG_id_id_u32(font, g_selWrap, raw, 138), g_selUTF8String));
-    /* On iOS 32 l's fit, but a followed by 30 l's does not. Probe the
-       candidate strict-less-than cutoffs without changing the returned text.
-       Only emit these extra logs for a long a+l input in verbose builds. */
-    {
-        const char *r = MSG_str(raw, g_selUTF8String);
-        if (r && r[0] == 'a' && r[1] == 'l'
-            && (uint32_t)(uintptr_t)MSG_id(raw, g_selLength) >= 30) {
-            uint32_t width;
-            for (width = 129; width <= 131; ++width) {
-                id trial = MSG_id_id_u32(font, g_selWrap, raw, width);
-                id trialLines = MSG_id_id(trial, g_selComponents, g_newline);
-                LOGV("a+l width=%u rawLength=%u lineCount=%u", width,
-                     (unsigned)(uint32_t)(uintptr_t)MSG_id(raw, g_selLength),
-                     (unsigned)(uint32_t)(uintptr_t)MSG_id(trialLines, g_selCount));
-            }
-        }
-    }
-#endif
-    lines = MSG_id_id(wrapped, g_selComponents, g_newline);
-    count = (uint32_t)(uintptr_t)MSG_id(lines, g_selCount);
-    if (count > 3) {
-        length = (uint32_t)(uintptr_t)MSG_id(raw, g_selLength);
-        range.location = 0;
-        range.length = length - 1; /* Exactly as in the supplied getter. */
-        raw = MSG_id_range(raw, g_selSubstring, range);
-        wrapped = MSG_id_id_u32(font, g_selWrap, raw, SIGNFIX_WRAP_WIDTH);
-#if SIGNFIX_VERBOSE
-        LOGV("line limit %u: shortened=%s wrapped=%s", count,
-             MSG_str(raw, g_selUTF8String), MSG_str(wrapped, g_selUTF8String));
-#endif
-    }
+    wrapped = fitSign(font, raw, (uint32_t)(uintptr_t)MSG_id(raw, g_selLength));
 
     callback = MSG_id(self, g_selCallBack);
     if (callback) {
@@ -515,6 +492,14 @@ static int install(void) {
     g_selCount = selReg("count");
     g_selLength = selReg("length");
     g_selSubstring = selReg("substringWithRange:");
+    sendRange = dlsym(g_sys, "objc_msgSend_stret");
+    composedAt = selReg("rangeOfComposedCharacterSequenceAtIndex:");
+    Method rangeMethod = getInstMethod(nsstring, composedAt);
+    if (!sendRange || !rangeMethod ||
+        !checkEncoding(rangeMethod, "rangeOfComposedCharacterSequenceAtIndex:",
+                       "{_NSRange=II}12@0:4I8")) {
+        LOGE("composed character lookup unavailable"); return 0;
+    }
     g_selCallBack = selReg("callBack");
     g_selSetText = selReg("setText:");
     g_selIsEqual = selReg("isEqualToString:");

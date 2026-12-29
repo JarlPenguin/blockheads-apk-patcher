@@ -4,7 +4,7 @@ The baseline is Moyai's 1.7.6 patcher at `e7ec883`. The default `split` profile 
 
 ## Offline checks
 
-Run from the repository root with Python 3.10+ and Git. These commands need no APK, Android SDK, JDK or Python dependencies.
+Run from the repository root with Python 3.10+ and Git. These commands need no APK, Android SDK, JDK or Python dependencies. The sign paste search test also runs when a host `cc` is available.
 
 ```sh
 python build_split.py --list-patches
@@ -73,7 +73,9 @@ Each build writes this JSON to `<build>/selected/selection.json`. It lists provi
 
 `--provider signs=jarlpenguin` selects the [1.7.5 sign port](patches/jarlpenguin/signs/) in `split` or `candidate`. Both presets still use Moyai by default. See the [source record and distribution caveats](patches/integration/README.md).
 
-The port replaces all three upstream sign hooks with a single `libsignfix.so` loaded after `fixes` and before `lan`. It preserves case, wraps at 130 bitmap-font units, and skips unchanged text writes only for marked sign prompts. During sign creation a JNI query enables horizontal centering, proportional side padding and linear/subpixel text measurement. The original three-line check removes only one UTF-16 unit on overflow; a large paste can still exceed three lines or split a surrogate pair.
+The port replaces all three upstream sign hooks with a single `libsignfix.so` loaded after `fixes` and before `lan`. It preserves case, wraps at 130 bitmap-font units, and skips unchanged text writes only for marked sign prompts. During sign creation a JNI query enables horizontal centering, proportional side padding and linear/subpixel text measurement.
+
+For multiline pastes the sign getter searches for a prefix that wraps to at most three lines. It uses the bundled Foundation's composed-character boundaries and the game's 130-unit wrapper. It checks at most 1,024 UTF-16 units, makes at most 13 wrapper calls and invokes the prompt callback once per getter call. This cap also applies to existing text. The search assumes longer prefixes generally need at least as many lines; it can discard extra text if the wrapper reflows words differently. Test four-line pastes, long words, emoji and combining marks on a disposable sign.
 
 Use `--disable signs` for the stock comparison and `--profile split` without overrides to restore the control. Test 32 and 33 lowercase `l`s, edits during composition, save/reopen, and an unrelated prompt on both native and translated Android before adopting a new default.
 

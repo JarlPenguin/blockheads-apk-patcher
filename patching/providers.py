@@ -45,7 +45,8 @@ FIXTURE = profile.ROOT / 'tests/fixtures/back'
 SIGNS = profile.PATCHES / 'jarlpenguin/signs'
 PROVIDERS = (
     Provider('signs', 'jarlpenguin', library='signfix',
-             sources=(SIGNS / 'signfix.c',), cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
+             sources=(SIGNS / 'signfix.c',), headers=(SIGNS / 'paste.h',),
+             cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
              initialization=('constructor',), after=('fixes',), before=('lan',),
              jni=('com/apportable/ui/TextView.signfixIsCreatingSign()Z',),
              edits=tuple(Edit('smali/com/apportable/ui/TextView.smali',

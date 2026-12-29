@@ -1,3 +1,5 @@
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,6 +8,17 @@ from patching import edits, native, profile, providers
 
 
 class SignTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
+    def test_paste_search(self):
+        port, = providers.resolve(overrides=['signs=jarlpenguin']).modules
+        self.assertIn(providers.SIGNS / 'paste.h', port.headers)
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / 'signs'
+            subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
+                            '-I', providers.SIGNS, Path(__file__).with_name('signs_paste.c'),
+                            '-o', exe], check=True)
+            subprocess.run([exe], check=True, timeout=10)
+
     def test_sign_ownership_and_rollback(self):
         with tempfile.TemporaryDirectory() as tmp:
             control = None

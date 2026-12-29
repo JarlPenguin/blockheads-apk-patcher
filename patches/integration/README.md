@@ -18,6 +18,10 @@ Required Notice: Copyright 2026 daniiii5 (https://github.com/daniiii5/blockheads
 | `signs=jarlpenguin` | Copyright (C) 2026 JarlPenguin and contributors. [JarlPenguin/blockheads-android-patches at df26de96f19bb4cde4cf83e6aff86761b0be50e8](https://github.com/JarlPenguin/blockheads-android-patches/tree/df26de96f19bb4cde4cf83e6aff86761b0be50e8): `sign-fix/jni/signfix.c`, build flags from `Android.mk` and `Application.mk`, `sign-fix.patch` TextView hunks, `LICENSE`. [Port](../jarlpenguin/signs/) adapted 2026-12-29: corrected display and callback return types, converted hunks to checked edits, caught a missing JNI library, omitted the loader hunk. | [GPL-3.0-only](../jarlpenguin/LICENSE). TextView context is game-derived. Requires the game's Objective-C runtime, ARMv7 API 21, log and dl. The registry supplies the shared loader and translator. Combined distribution remains unreviewed. |
 | `sounds=jarlpenguin` | Copyright (C) 2026 JarlPenguin and contributors. [Original `sfx-exit-fix/jni/` at df26de96f19bb4cde4cf83e6aff86761b0be50e8](https://github.com/JarlPenguin/blockheads-android-patches/tree/df26de96f19bb4cde4cf83e6aff86761b0be50e8/sfx-exit-fix/jni): [sfxexitfix.c](../jarlpenguin/sounds/sfxexitfix.c) unchanged, build flags from `Android.mk` and `Application.mk`. The registry uses the shared loader in place of the original `sfx-exit-fix.patch` loader hunk. | [GPL-3.0-only](../jarlpenguin/LICENSE). Requires the game's Objective-C runtime, ARMv7 API 21, log and dl. Constructor only; no new JNI declarations. Combined distribution remains unreviewed. |
 
+On 2026-12-29, a local, LLM-assisted change to `signs=jarlpenguin` added
+bounded prefix search in `signfix.c` and `paste.h` using Foundation's
+composed-character ranges. The sign port's licence and dependencies apply.
+
 ## Before distribution
 
 Record each module's author and notices, exact repository revision and original
