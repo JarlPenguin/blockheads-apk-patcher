@@ -277,7 +277,7 @@ def patch_game(args, patch, sources, enabled, selection=None):
         assert t.count(' android:use32bitAbi="true"') == 1
         m.write_text(t.replace(' android:use32bitAbi="true"', ''), encoding='utf-8')
     libs = out / 'lib/armeabi-v7a'
-    binary.apply(libs, enabled)
+    binary.apply(libs, enabled, modules)
     clang = next((NDK / 'toolchains/llvm/prebuilt').iterdir()) / 'bin/clang'
     base = [clang, '--target=armv7a-linux-androideabi21', '-O2', '-shared', '-fPIC', '-Wl,-z,max-page-size=4096']
     for c in sources:

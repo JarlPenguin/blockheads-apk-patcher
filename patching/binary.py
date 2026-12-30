@@ -1,6 +1,7 @@
 """Checked replacements in the original 1.7.6 ARM libraries, in upstream order."""
 import hashlib
 import json
+import re
 from pathlib import Path
 
 
@@ -62,13 +63,39 @@ def verify():
         raise ValueError('Binary edits differ from the upstream baseline; review patching/binary.py')
 
 
-def apply(libs: Path, enabled: set[str]):
+def arm_words(module):
+    """Local ARM-state instructions, written as words in disassembly order."""
+    for name, source in module.arm_words:
+        if not re.fullmatch(r'lib\w+\.so', name):
+            raise ValueError(f'Invalid library: {name}')
+        count = 0
+        for number, line in enumerate(source.read_text(encoding='utf-8').splitlines(), 1):
+            row = line.partition('#')[0].strip()
+            if not row:
+                continue
+            if not re.fullmatch(r'[0-9a-f]{1,8}\s+[0-9a-f]{8}\s+[0-9a-f]{8}', row):
+                raise ValueError(f'Invalid ARM word at {source}:{number}')
+            at, old, new = (int(word, 16) for word in row.split())
+            if at % 4:
+                raise ValueError(f'Unaligned ARM word at {source}:{number}')
+            count += 1
+            yield name, at, old.to_bytes(4, 'little').hex(), new.to_bytes(4, 'little').hex()
+        if not count:
+            raise ValueError(f'Empty ARM patch: {source}')
+
+
+def apply(libs: Path, enabled: set[str], modules=()):
     buffers = {}
-    for feature, edits in GROUPS.items():
-        if feature not in enabled:
-            continue
+    spans = {}
+    groups = [(f, edits) for f, edits in GROUPS.items() if f in enabled]
+    groups.extend((m.feature, arm_words(m)) for m in modules if m.arm_words)
+    for feature, edits in groups:
         for name, at, old_hex, new_hex in edits:
             old, new = bytes.fromhex(old_hex), bytes.fromhex(new_hex)
+            ranges = spans.setdefault(name, [])
+            if any(at < end and start < at + len(old) for start, end in ranges):
+                raise ValueError(f'{feature}: overlapping edits in {name} at {at:#x}')
+            ranges.append((at, at + len(old)))
             if name not in buffers:
                 buffers[name] = bytearray((libs / name).read_bytes())
             data = buffers[name]

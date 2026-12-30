@@ -47,6 +47,8 @@ These switches are for experiments. Disabling fonts can bring back crashes on ne
 | `webview-insets`, `webview-rescue` | Welcome page cutout and keyboard layout; handle renderer loss |
 | `export` | Export button, activity, launcher shortcut, strings and database reader |
 | `storage` | Optional post-splash write permission request; defaults to stock |
+| `camera-permission` | Optional camera item storage request; defaults to stock |
+| `camera-save` | Optional camera item save confirmation based on PNG write success; defaults to stock |
 | `lan`, `drawfix` | LAN hooks and Java NSD helper; emulator vertex-array workaround |
 | `join-link`, `welcome` | Each controls both its native hooks and its manifest or WebView changes |
 | `music`, `sounds`, `privacy`, `selection`, `email`, `paint`, `signs`, `more-games` | Remaining individual hooks in `libfixes.so`; disabling `more-games` restores the original button |
@@ -111,6 +113,26 @@ The [original source](patches/integration/README.md) describes its 1.7.5 loader.
 Stock 1.7.6 only asks during startup if expansion metadata is present and the release starts with `6.0.1`. The pinned APK lacks that metadata. The port starts the game without waiting for permission. On API 23 and later, after `SplashScreen.hide`, a focused game window triggers one check per eligible activity instance. If `WRITE_EXTERNAL_STORAGE` is missing, the activity requests it. Grant, denial and cancellation cannot start the game again. Recreating the activity resets the one-shot flag.
 
 The existing denial toast incorrectly names **FRAMED2**. This port preserves the original result handling apart from the duplicate startup calls. It adds no manifest permissions and leaves the camera item's separate request and document-picker export unchanged. Verify grant, refusal, cancellation, focus changes and actual storage access on Android before changing defaults.
+
+### Camera item permission
+
+`--provider camera-permission=jarlpenguin` enables the [camera permission helper](patches/jarlpenguin/camera-permission/) independently of `storage` in `split` or `candidate`. Use `--disable camera-permission` to restore stock. This is a new 1.7.6 repair; see the [source record](patches/integration/README.md).
+
+When the game needs `WRITE_EXTERNAL_STORAGE`, Android can reject its anonymous Fragment before it starts. The replacement uses a public Fragment, preserves the game's explanation and returns the result through the original JNI method. Repeated taps share one pending request. Rotation retains it; a fresh process discards the previous session's request. Cancel, Back and an empty result count as denial. Android can still suppress a prompt after repeated denials. Granting permission does not capture a new frame. Use the item again to take a photo.
+
+Check with and without the startup request, including denial followed by OK, cancellation, rotation, permanent denial, a Settings grant and revocation. Verify that no extra dialog appears on resume. The game captures its own screen; this requires no Android `CAMERA` permission. The optional host test runs during Python discovery with `CAMERA_TEST_CLASSPATH` set to a JUnit 4 / Robolectric 4.16 classpath including Android 15 `android-all`, its test dependencies and AndroidX test AAR classes. It intercepts the outgoing system intent and simulates results.
+
+### Camera item save feedback
+
+`--provider camera-save=jarlpenguin` selects [new ARMv7 edits for 1.7.6](patches/jarlpenguin/camera-save/camera-save.S), including when the translator runs the game. The builder consumes the [generated table](patches/jarlpenguin/camera-save/armv7.txt). With the NDK installed, test discovery [checks the table against the assembly](patches/jarlpenguin/camera-save/README.md#maintaining-the-patch). `split` and `candidate` default to stock. Use `--disable camera-save` for rollback. For both camera repairs together:
+
+```sh
+python build_split.py --apk The_Blockheads-1.7.6.apk --out camera.apk --provider camera-permission=jarlpenguin --provider camera-save=jarlpenguin
+```
+
+If PNG conversion returns no data, the filename is missing or the write fails, the camera shows the game's **Failed To Save Data** message with the attempted path and the camera's **OK** button. If the game cannot create a filename, it skips the write and shows `File: unavailable`. Dismissing the alert leaves the game running. A successful write keeps the original confirmation even if gallery indexing is delayed. Both paths still dismiss the camera, resume play and run the shutter, flash and achievement code. The Pictures destination, filename scheme, media scan and world export are unchanged.
+
+For an optional host replay, install `unicorn` 2.x and set `CAMERA_GAME_APK` to the path of your original APK before running Python test discovery. It runs the original and patched ARM instructions with simulated platform calls. On Android, verify a real file and gallery entry, a failed save, dismissal and continued gameplay before enabling by default.
 
 ### Server welcome messages
 

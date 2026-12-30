@@ -1,0 +1,24 @@
+    .line 103
+    :cond_1
+    if-eqz p2, :cond_2
+
+    :try_start_1
+    invoke-static {p0, v0}, Landroid/support/v4/app/ActivityCompat;->shouldShowRequestPermissionRationale(Landroid/app/Activity;Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_2
+
+    .line 104
+    new-instance v0, Lcom/noodlecake/utils/NoodlePermissionGranter$1;
+
+    invoke-direct {v0, p0, p1}, Lcom/noodlecake/utils/NoodlePermissionGranter$1;-><init>(Landroid/app/Activity;I)V
+
+    invoke-static {p0, p2, v0}, Lcom/noodlecake/utils/NoodlePermissionGranter;->showMessageOKCancel(Landroid/app/Activity;Ljava/lang/String;Landroid/content/DialogInterface$OnClickListener;)V
+
+    goto :goto_0
+
+    .line 113
+    :cond_2
+    invoke-static {p0, p1}, Lcom/noodlecake/utils/NoodlePermissionGranter;->doPermissionRequest(Landroid/app/Activity;I)V
+    :try_end_1

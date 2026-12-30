@@ -1,6 +1,13 @@
-# Standalone ports
+# Standalone patches
 
-This directory contains independently testable implementations from
+**New for 1.7.6:** [camera permission](camera-permission/) and
+[camera save feedback](camera-save/) were developed in this fork. Both use
+the `jarlpenguin` provider name. See the [source notes](../integration/README.md#new-camera-repairs-for-176)
+for their game-derived context and provenance.
+
+## Ports from 1.7.5
+
+The following independently testable implementations come from
 [JarlPenguin/blockheads-android-patches](https://github.com/JarlPenguin/blockheads-android-patches).
 The [email invitation fix](email/), [world selection fix](selection/), [sign editor](signs/),
 [world-exit sound cleanup](sounds/), [startup storage request](storage/) and [welcome message fix](welcome/)

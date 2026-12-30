@@ -1,0 +1,8 @@
+.source "NoodlePermissionGranter.java"
+.implements Lpatches/camera/CameraPermission$Result;
+
+.method public complete(IZ)V
+    .locals 0
+    invoke-static {p1, p2}, Lcom/noodlecake/utils/NoodlePermissionGranter;->nativePermissionGrantedResult(IZ)V
+    return-void
+.end method

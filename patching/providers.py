@@ -22,6 +22,7 @@ class Provider:
     java: tuple[Path, ...] = ()
     edits: tuple[Edit, ...] = ()
     resources: tuple[Resource, ...] = ()
+    arm_words: tuple[tuple[str, Path], ...] = ()
     hooks: tuple[str, ...] = ()
     requires: tuple[str, ...] = ()  # exact feature=provider pairs
     conflicts: tuple[str, ...] = ()
@@ -32,6 +33,8 @@ class Provider:
         yield from self.sources
         yield from self.headers
         yield from self.java
+        for _, path in self.arm_words:
+            yield path
         for edit in self.edits:
             yield edit.before
             yield edit.after
@@ -42,11 +45,23 @@ class Provider:
 # Explicit registry: no source discovery, no prebuilt libraries. Test material
 # lives outside both authors' source trees and is never selected by a preset.
 FIXTURE = profile.ROOT / 'tests/fixtures/back'
+CAMERA_PERMISSION = profile.PATCHES / 'jarlpenguin/camera-permission'
+GRANTER = 'smali_classes3/com/noodlecake/utils/NoodlePermissionGranter.smali'
 SIGNS = profile.PATCHES / 'jarlpenguin/signs'
 STORAGE = profile.PATCHES / 'jarlpenguin/storage'
 WELCOME = profile.PATCHES / 'jarlpenguin/welcome'
 WEBVIEW = 'smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView'
 PROVIDERS = (
+    Provider('camera-save', 'jarlpenguin',
+             arm_words=(('libApplication.so', profile.PATCHES / 'jarlpenguin/camera-save/armv7.txt'),),
+             hooks=('UIImageWriteToSavedPhotosAlbum', 'World.doCameraScreenshot',
+                    'GameView.presentSavedToCameraRollAlert')),
+    Provider('camera-permission', 'jarlpenguin',
+             java=(CAMERA_PERMISSION / 'CameraPermission.java',),
+             edits=tuple(Edit(GRANTER, CAMERA_PERMISSION / f'{part}.before.txt',
+                              CAMERA_PERMISSION / f'{part}.after.txt')
+                         for part in ('callback', 'request')),
+             hooks=('NoodlePermissionGranter.grantPermission(Landroid/app/Activity;ILjava/lang/String;)V',)),
     Provider('email', 'jarlpenguin', library='mailinvitefix',
              sources=(profile.PATCHES / 'jarlpenguin/email/mailinvitefix.c',),
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
@@ -185,14 +200,16 @@ class Selection:
             'profile': self.preset, 'providers': self.providers,
             'test_only': 'fixture' in self.providers.values(),
             'omitted_upstream': sorted(set(profile.FEATURES) - self.enabled),
-            'binary_groups': [f for f in binary.GROUPS if f in self.enabled],
+            'binary_groups': ([f for f in binary.GROUPS if f in self.enabled]
+                              + [m.feature for m in self.modules if m.arm_words]),
             'libraries': self.libraries, 'hooks': self.hooks,
             'core': ['translator', 'Screen.start', 'Screen.fixes'],
             'modules': {m.feature: {
                 'library': m.library, 'requires': m.requires, 'conflicts': m.conflicts,
                 'initialization': m.initialization, 'before': m.before, 'after': m.after,
                 'inputs': [p.relative_to(profile.ROOT).as_posix() for p in m.inputs()],
-                'targets': [e.target for e in (*m.edits, *m.resources)],
+                'targets': ([e.target for e in (*m.edits, *m.resources)]
+                            + [f'lib/armeabi-v7a/{name}' for name, _ in m.arm_words]),
                 'cflags': m.cflags, 'ldlibs': m.ldlibs, 'jni': m.jni,
             } for m in self.modules},
         }, indent=2, sort_keys=True) + '\n'
@@ -241,7 +258,7 @@ def resolve(preset='split', disable=(), overrides=()):
                 or set(m.initialization) - {'constructor', 'JNI_OnLoad'}
                 or (not m.library and (m.after or m.before or m.jni))):
             raise ValueError(f'Incomplete native provider: {feature}')
-        if not (m.library or m.edits or m.resources) or any(p.suffix != '.c' for p in m.sources):
+        if not (m.library or m.edits or m.resources or m.arm_words) or any(p.suffix != '.c' for p in m.sources):
             raise ValueError(f'Missing implementation or non-C input: {feature}')
         for path in m.inputs():
             if not path.is_file():

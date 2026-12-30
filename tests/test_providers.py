@@ -96,6 +96,37 @@ class ProviderTests(unittest.TestCase):
                 self.assertEqual(plan.hooks['VerdeActivity.onCreate(Landroid/os/Bundle;)V'],
                                  ['storage=jarlpenguin'])
 
+    def test_camera_permission_is_independent_of_startup_and_export(self):
+        for preset in ('split', 'candidate'):
+            for startup in ('stock', 'jarlpenguin'):
+                options = [f'storage={startup}']
+                base = providers.resolve(preset, overrides=options)
+                options.append('camera-permission=jarlpenguin')
+                plan = providers.resolve(preset, overrides=options)
+                self.assertEqual(plan, providers.resolve(preset, overrides=options[::-1]))
+                self.assertEqual(plan.libraries, base.libraries)
+                self.assertEqual(plan.enabled, base.enabled)
+                self.assertEqual(plan.providers, {**base.providers, 'camera-permission': 'jarlpenguin'})
+                self.assertEqual(plan.hooks.keys() - base.hooks.keys(), {
+                    'NoodlePermissionGranter.grantPermission(Landroid/app/Activity;ILjava/lang/String;)V'})
+
+    def test_camera_save_keeps_permission_providers_independent(self):
+        for preset, storage, permission in itertools.product(
+                ('split', 'candidate'), ('stock', 'jarlpenguin'), ('stock', 'jarlpenguin')):
+            options = [f'storage={storage}', f'camera-permission={permission}']
+            base = providers.resolve(preset, overrides=options)
+            options.append('camera-save=jarlpenguin')
+            plan = providers.resolve(preset, overrides=options)
+            self.assertEqual(plan, providers.resolve(preset, overrides=options[::-1]))
+            self.assertEqual(base.enabled, plan.enabled)
+            self.assertEqual(base.libraries, plan.libraries)
+            self.assertEqual(plan.providers, {**base.providers, 'camera-save': 'jarlpenguin'})
+            report = json.loads(plan.report())
+            self.assertEqual(report['binary_groups'], json.loads(base.report())['binary_groups']
+                             + ['camera-save'])
+            self.assertEqual(report['modules']['camera-save']['targets'],
+                             ['lib/armeabi-v7a/libApplication.so'])
+
     def test_welcome_with_independent_webview_fixes(self):
         for insets, rescue in itertools.product((False, True), repeat=2):
             disabled = [feature for feature, enabled in
@@ -127,7 +158,8 @@ class ProviderTests(unittest.TestCase):
         report = cli('--show-selection', '--provider', BACK)
         self.assertEqual(report.returncode, 0, report.stderr)
         self.assertEqual(report.stdout, providers.resolve(overrides=[BACK]).report())
-        self.assertEqual(cli('--list-patches').stdout.splitlines(), sorted([*profile.FEATURES, 'storage']))
+        self.assertEqual(cli('--list-patches').stdout.splitlines(),
+                         sorted([*profile.FEATURES, 'storage', 'camera-permission', 'camera-save']))
         for flags in (['--provider', 'privacy'], ['--provider', 'privacy=fixture'],
                       ['--provider', 'storage=moyai'], ['--profile', 'upstream', '--disable', 'storage'],
                       ['--disable', 'storage', '--provider', 'storage=jarlpenguin'],

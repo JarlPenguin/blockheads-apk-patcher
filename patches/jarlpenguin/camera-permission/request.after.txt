@@ -1,0 +1,6 @@
+    :cond_1
+    :try_start_1
+    new-instance v1, Lcom/noodlecake/utils/NoodlePermissionGranter;
+    invoke-direct {v1}, Lcom/noodlecake/utils/NoodlePermissionGranter;-><init>()V
+    invoke-static {p0, p1, v0, p2, v1}, Lpatches/camera/CameraPermission;->start(Landroid/app/Activity;ILjava/lang/String;Ljava/lang/String;Lpatches/camera/CameraPermission$Result;)V
+    :try_end_1
