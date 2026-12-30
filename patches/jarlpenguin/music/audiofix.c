@@ -369,7 +369,8 @@ static IMP g_origStop    = 0;
 
 static id     g_savedPath = 0;
 static double g_savedTime = 0.0;
-static double g_lastTime  = 0.0;
+/* 1.7.6: a playing track can still be at 0 ms. Use -1 until we sample it. */
+static double g_lastTime  = -1.0;
 static int    g_needRestart = 0;
 
 /* Depth counters, not flags, and thread-local.
@@ -471,7 +472,7 @@ static int takeDeferredRequest(id *path, double *offset) {
    by -dealloc the Java MediaPlayer is already stopped. */
 
 static char my_play(id self, SEL _cmd) {
-    g_lastTime = 0.0;          /* new playback starts fresh (g_savedTime is separate) */
+    g_lastTime = -1.0;         /* new playback starts fresh (g_savedTime is separate) */
     LOGV("play %p", self);
     return ((char (*)(id, SEL))g_origPlay)(self, _cmd);
 }
@@ -479,7 +480,7 @@ static char my_play(id self, SEL _cmd) {
 static void my_pause(id self, SEL _cmd) {
     int playing = MSG_c(self, g_selIsPlaying) & 1;
     double t = MSG_d(self, g_selCurrentTime);
-    if (self == mp3Player() && playing && t > 0.0) g_lastTime = t;
+    if (self == mp3Player() && playing && t >= 0.0) g_lastTime = t;
     LOGV("pause %p playing=%d t=%.3f", self, playing, t);
     ((void (*)(id, SEL))g_origPause)(self, _cmd);
 }
@@ -487,7 +488,7 @@ static void my_pause(id self, SEL _cmd) {
 static void my_stop(id self, SEL _cmd) {
     int playing = MSG_c(self, g_selIsPlaying) & 1;
     double t = MSG_d(self, g_selCurrentTime);
-    if (self == mp3Player() && playing && t > 0.0) g_lastTime = t;
+    if (self == mp3Player() && playing && t >= 0.0) g_lastTime = t;
     LOGV("stop %p playing=%d t=%.3f loading=%d", self, playing, t, g_loadDepth);
     ((void (*)(id, SEL))g_origStop)(self, _cmd);
 }
@@ -503,7 +504,7 @@ static void my_dealloc(id self, SEL _cmd) {
 
         /* A dealloc inside -loadMP3IfSafe: or during a fade is the game
            changing tracks, not a suspend - the position is meaningless. */
-        if (path && g_lastTime > 0.0 && !fading && g_loadDepth <= 0) {
+        if (path && g_lastTime >= 0.0 && !fading && g_loadDepth <= 0) {
             if (g_savedPath) MSG_v(g_savedPath, selReg("release"));
             g_savedPath   = MSG_id(path, selReg("retain"));
             g_savedTime   = g_lastTime;
@@ -514,6 +515,7 @@ static void my_dealloc(id self, SEL _cmd) {
                  path, g_lastTime, fading, g_loadDepth);
             clearPending();
         }
+        g_lastTime = -1.0;
         /* Teardown outside -stopMP3Playback otherwise leaves this ivar
            dangling. Preserve the original nil-before-dealloc guard. */
         *(id *)((char *)mgr + g_ivarMp3Player) = 0;

@@ -4,7 +4,7 @@ The baseline is Moyai's 1.7.6 patcher at `e7ec883`. The default `split` profile 
 
 ## Offline checks
 
-Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste, email rewrite and world selection hook tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the JVM tests exercise the welcome helpers with a simulated server echo and the storage request with simulated Android callbacks.
+Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste, email rewrite, music recovery and world selection hook tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the JVM tests exercise the welcome helpers with a simulated server echo and the storage request with simulated Android callbacks.
 
 ```sh
 python build_split.py --list-patches
@@ -143,7 +143,7 @@ python build_split.py --provider music=jarlpenguin --provider music-loop=jarlpen
 ```
 
 - `music=moyai` remembers the playing track and loop flag on deactivation. It uses the game's saved stop time on return. `--disable music` leaves the stock restart method empty.
-- `music=jarlpenguin` loads [JarlPenguin's recovery hooks](patches/jarlpenguin/music/audiofix.c). They capture a positive playback position before teardown and skip a track being replaced or faded out. If Android reports 0 ms just after playback starts, returning to the same screen can leave it silent. A multiplayer disconnect can request menu music after Android's pause sweep. The port defers that new request until return, superseding the old world track even when the new offset is zero.
+- `music=jarlpenguin` loads [JarlPenguin's recovery hooks](patches/jarlpenguin/music/audiofix.c). They capture the playing track's position before teardown and skip a track being replaced or faded out. This fork accepts 0 ms so a track interrupted just as it starts can resume from the beginning. A multiplayer disconnect can request menu music after Android's pause sweep. The port defers that new request until return, superseding the old world track.
 - `music-loop=jarlpenguin` changes [one Android player check](patches/jarlpenguin/music-loop/). The menu sends `999` for repeat and world playback uses `0`. Stock loops only for `-1`. The port loops indefinitely for **any nonzero count**, including any future finite repeat request. Use `--disable music-loop` to restore stock looping.
 
 Both recovery providers allow game music when another app was playing at launch. They use the game's own player and music slider. Sound effects, paused OpenAL polling and the audio service wait remain independent. On Android, check natural track end, mute, rapid Home and return, and leaving a server. A fade completing between deactivation and background entry can still start a track before the port begins deferring requests.
