@@ -48,6 +48,8 @@ FIXTURE = profile.ROOT / 'tests/fixtures/back'
 CAMERA_PERMISSION = profile.PATCHES / 'jarlpenguin/camera-permission'
 GRANTER = 'smali_classes3/com/noodlecake/utils/NoodlePermissionGranter.smali'
 GL_WAIT = profile.PATCHES / 'jarlpenguin/gl-wait'
+MUSIC = profile.PATCHES / 'jarlpenguin/music'
+MUSIC_LOOP = profile.PATCHES / 'jarlpenguin/music-loop'
 SIGNS = profile.PATCHES / 'jarlpenguin/signs'
 STORAGE = profile.PATCHES / 'jarlpenguin/storage'
 STARTUP_GL = profile.PATCHES / 'jarlpenguin/startup-gl'
@@ -74,6 +76,24 @@ PROVIDERS = (
                               GL_WAIT / f'{part}.before.txt', GL_WAIT / f'{part}.after.txt')
                          for part in ('locals', 'deadline', 'wait')),
              hooks=('GLSurfaceView.readySurface()V',)),
+    Provider('music', 'jarlpenguin', library='audiofix',
+             sources=(MUSIC / 'audiofix.c',),
+             cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
+             initialization=('constructor',), after=('lan',), before=('drawfix',),
+             hooks=('AVAudioPlayer.dealloc',
+                    'MJSoundManager.restartMusicAfterActiveEvent:',
+                    'AVAudioPlayer.play',
+                    'AVAudioPlayer.pause',
+                    'AVAudioPlayer.stop',
+                    'MJSoundManager.loadMP3IfSafe:withTimeOffset:',
+                    'MJSoundManager.safeToPlayMP3s',
+                    'GameView.didEnterBackground',
+                    'GameView.didBecomeActive',
+                    'MJSoundManager.playMP3IfSafe:withTimeOffset:')),
+    Provider('music-loop', 'jarlpenguin',
+             edits=(Edit('smali/com/apportable/media/AudioPlayer.smali',
+                         MUSIC_LOOP / 'loop.before.txt', MUSIC_LOOP / 'loop.after.txt'),),
+             hooks=('AudioPlayer.setNumberOfLoops(II)V',)),
     Provider('selection', 'jarlpenguin', library='worldselectionfix',
              sources=(profile.PATCHES / 'jarlpenguin/selection/worldselectionfix.c',),
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
@@ -137,6 +157,8 @@ CHAINS = {
     'EvolutionViewController.drawFrame': ['display=moyai', 'join-link=moyai'],
     'LoadWorldUI.optionsButton:': ['lan=moyai', 'export=moyai'],
     'LoadWorldUI.windowInfoChanged:': ['lan=moyai', 'export=moyai'],
+    'GameView.didBecomeActive': ['selection=moyai', 'music=jarlpenguin'],
+    'GameView.didEnterBackground': ['lan=moyai', 'music=jarlpenguin'],
 }
 
 

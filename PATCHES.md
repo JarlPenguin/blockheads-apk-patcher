@@ -51,7 +51,8 @@ These switches are for experiments. Disabling fonts can bring back crashes on ne
 | `camera-save` | Optional camera item save confirmation based on PNG write success; defaults to stock |
 | `lan`, `drawfix` | LAN hooks and Java NSD helper; emulator vertex-array workaround |
 | `join-link`, `welcome` | Each controls both its native hooks and its manifest or WebView changes |
-| `music`, `sounds`, `privacy`, `selection`, `email`, `paint`, `signs`, `more-games` | Remaining individual hooks in `libfixes.so`; disabling `more-games` restores the original button |
+| `music`, `music-loop` | Music recovery after leaving the game and an independent menu loop fix |
+| `sounds`, `privacy`, `selection`, `email`, `paint`, `signs`, `more-games` | Remaining individual hooks in `libfixes.so`; disabling `more-games` restores the original button |
 | `fonts`, `server-directory`, `world-credit`, `tls` | Font handling, directory redirect and search, credit prompts, TLS 1.2 |
 
 The ABI declarations, `Screen.start` and `Screen.fixes` stay in place. LAN uses the activity reference from `Screen.start` even when `display` is off. The welcome page's own cutout handling belongs to `webview-insets`. Disabling all features still leaves the translation infrastructure.
@@ -133,6 +134,20 @@ For multiline pastes the sign getter searches for a prefix that wraps to at most
 
 Use `--disable signs` for the stock comparison and `--profile split` without overrides to restore the control. Test 32 and 33 lowercase `l`s, edits during composition, save/reopen, and an unrelated prompt on both native and translated Android before adopting a new default.
 
+### Music recovery and looping
+
+`split` and `candidate` default to `music=moyai` and `music-loop=stock`. Select either option independently or use both:
+
+```sh
+python build_split.py --provider music=jarlpenguin --provider music-loop=jarlpenguin --show-selection
+```
+
+- `music=moyai` remembers the playing track and loop flag on deactivation. It uses the game's saved stop time on return. `--disable music` leaves the stock restart method empty.
+- `music=jarlpenguin` loads [JarlPenguin's recovery hooks](patches/jarlpenguin/music/audiofix.c). They capture a positive playback position before teardown and skip a track being replaced or faded out. If Android reports 0 ms just after playback starts, returning to the same screen can leave it silent. A multiplayer disconnect can request menu music after Android's pause sweep. The port defers that new request until return, superseding the old world track even when the new offset is zero.
+- `music-loop=jarlpenguin` changes [one Android player check](patches/jarlpenguin/music-loop/). The menu sends `999` for repeat and world playback uses `0`. Stock loops only for `-1`. The port loops indefinitely for **any nonzero count**, including any future finite repeat request. Use `--disable music-loop` to restore stock looping.
+
+Both recovery providers allow game music when another app was playing at launch. They use the game's own player and music slider. Sound effects, paused OpenAL polling and the audio service wait remain independent. On Android, check natural track end, mute, rapid Home and return, and leaving a server. A fade completing between deactivation and background entry can still start a track before the port begins deferring requests.
+
 ### World-exit sound effects
 
 `--provider sounds=jarlpenguin` selects [JarlPenguin's exit hook](patches/jarlpenguin/sounds/sfxexitfix.c) in `split` or `candidate`. Both presets default to Moyai's cleanup of looping `loadedSounds`. Use `--disable sounds` for stock behavior. The separate `music` and `paused-audio` switches are unchanged.
@@ -200,7 +215,7 @@ The checker compares uncompressed entries and compression methods outside signat
 4. Build one ARMv7 library per native provider. Declare `initialization` as `('constructor',)`, `('JNI_OnLoad',)` or both in execution order. Declare new native methods as `package/Class.method(parameters)return` in `jni`, using DEX descriptors. The builder scans both game and helper DEX files, rejects new duplicate classes, and checks new declarations against exported JNI symbols. New dynamic `RegisterNatives` bindings need separate support and review. Keep the single `Screen.fixes` loader; omit per-port loader hunks.
 5. Test the full, stock and replacement selections, including reuse of one build directory. Check both ABI paths and the control rollback. Keep behavior changes separate from the first working port.
 
-The reviewed shared targets are `EvolutionViewController.drawFrame` (display then join-link) and `LoadWorldUI.optionsButton:` / `windowInfoChanged:` (LAN then export). All three chains call their predecessors. Other duplicate hook claims and load cycles fail. Review registration-table parsing and the chain list on every upstream sync. The report reflects declared or recognized targets; verify actual method encodings, previous calls and field access separately for each port.
+The reviewed shared targets are `EvolutionViewController.drawFrame` (display then join-link), `LoadWorldUI.optionsButton:` / `windowInfoChanged:` (LAN then export), `GameView.didBecomeActive` (Moyai selection then JarlPenguin music) and `GameView.didEnterBackground` (Moyai LAN then JarlPenguin music). Each wrapper calls its predecessor. `audiofix` loads between the `lan` and `drawfix` positions, so it updates its background flag before calling the earlier wrappers. Other duplicate hook claims and load cycles fail. Review registration-table parsing and the chain list on every upstream sync. The report reflects declared or recognized targets; verify actual method encodings, previous calls and field access separately for each port.
 
 ## Keeping the split in sync
 

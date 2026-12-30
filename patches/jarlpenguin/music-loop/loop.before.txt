@@ -1,0 +1,5 @@
+    iget-object v1, v0, Lcom/apportable/media/AudioPlayerItem;->player:Landroid/media/MediaPlayer;
+
+    if-ne p1, v2, :cond_2
+
+    const/4 v0, 0x1

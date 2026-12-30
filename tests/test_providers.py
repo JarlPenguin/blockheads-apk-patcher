@@ -32,7 +32,10 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(plan.modules, [])
             self.assertEqual(plan.libraries, list(profile.LIBRARIES))
             self.assertNotIn('fixture', plan.report())
-            self.assertEqual({k: v for k, v in plan.hooks.items() if len(v) > 1}, providers.CHAINS)
+            selected = {f'{f}={p}' for f, p in plan.providers.items()}
+            active = {k: v for k, v in providers.CHAINS.items() if all(o in selected for o in v)}
+            self.assertEqual(len(active), 3)
+            self.assertEqual({k: v for k, v in plan.hooks.items() if len(v) > 1}, active)
         plan = providers.resolve('candidate')
         self.assertEqual(plan.enabled, set(profile.FEATURES) - {'paused-audio', 'audio-wait', 'run-loop'})
         self.assertTrue(providers.KEEP <= plan.enabled)
@@ -70,7 +73,7 @@ class ProviderTests(unittest.TestCase):
     def test_selection_leaves_resume_available_to_audio(self):
         active = 'GameView.didBecomeActive'
         reset = 'MainMenuUI.selectMostRecentlyPlayedWorld'
-        # Only simulate the hook claim; audio recovery is a separate port.
+        # The reviewed audio chain must not allow arbitrary resume hooks.
         audio = providers.Provider('music', 'fixture', library='audiofixture', sources=FIXTURE.sources,
                                    initialization=FIXTURE.initialization, hooks=(active,))
         with patch.object(providers, 'PROVIDERS', (*providers.PROVIDERS, audio)):
@@ -157,8 +160,9 @@ class ProviderTests(unittest.TestCase):
         for switches in itertools.product((False, True), repeat=len(features)):
             disabled = [f for f, omit in zip(features, switches) if omit]
             plan = providers.resolve(disable=disabled, overrides=[BACK])
+            selected = {f'{f}={p}' for f, p in plan.providers.items()}
             for target, chain in providers.CHAINS.items():
-                active = [owner for owner in chain if owner.partition('=')[0] not in disabled]
+                active = [owner for owner in chain if owner in selected]
                 self.assertEqual(plan.hooks.get(target, []), active)
             order = profile.libraries(plan.enabled)
             order.insert(order.index('fixes') + 1, 'backfixture')
@@ -172,7 +176,7 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(report.returncode, 0, report.stderr)
         self.assertEqual(report.stdout, providers.resolve(overrides=[BACK]).report())
         self.assertEqual(cli('--list-patches').stdout.splitlines(),
-                         sorted([*profile.FEATURES, 'storage', 'camera-permission', 'camera-save']))
+                         sorted([*profile.FEATURES, 'storage', 'camera-permission', 'camera-save', 'music-loop']))
         for flags in (['--provider', 'privacy'], ['--provider', 'privacy=fixture'],
                       ['--provider', 'storage=moyai'], ['--profile', 'upstream', '--disable', 'storage'],
                       ['--disable', 'storage', '--provider', 'storage=jarlpenguin'],
@@ -274,6 +278,49 @@ class ProviderTests(unittest.TestCase):
             plan.modules = [replace(plan.modules[0], cflags=('-Wall',))]
             build_once()
             self.assertEqual(apply_edits.call_count, 3)
+
+    def test_music_interactions_and_load_order(self):
+        active, background = 'GameView.didBecomeActive', 'GameView.didEnterBackground'
+        reset = 'MainMenuUI.selectMostRecentlyPlayedWorld'
+        exit_world = 'GameView.actuallyDoExitWorldRightNowReallyNow'
+        loop_hook = 'AudioPlayer.setNumberOfLoops(II)V'
+        for preset, lan, sel, snd, loop in itertools.product(
+                ('split', 'candidate'), ('moyai', 'stock'), ('moyai', 'jarlpenguin', 'stock'),
+                ('moyai', 'jarlpenguin', 'stock'), ('stock', 'jarlpenguin')):
+            opts = [f'lan={lan}', f'selection={sel}', f'sounds={snd}', 'music=jarlpenguin', f'music-loop={loop}']
+            with self.subTest(preset=preset, opts=opts):
+                plan = providers.resolve(preset, overrides=opts)
+                self.assertEqual(plan, providers.resolve(preset, overrides=opts[::-1]))
+                libs = plan.libraries
+                prior = libs[:libs.index('audiofix')]
+                self.assertIn('fixes', prior)
+                self.assertEqual(libs[libs.index('audiofix') + 1], 'drawfix')
+                self.assertEqual('lan' in libs, lan == 'moyai')
+                self.assertEqual('lan' in prior, lan == 'moyai')
+                self.assertEqual('worldselectionfix' in prior, sel == 'jarlpenguin')
+                self.assertEqual('sfxexitfix' in prior, snd == 'jarlpenguin')
+                baseline = providers.resolve(preset, overrides=opts[:3])
+                for hook in (active, background):
+                    self.assertEqual(plan.hooks[hook], baseline.hooks.get(hook, []) + ['music=jarlpenguin'])
+                self.assertEqual(plan.hooks.get(reset), None if sel == 'stock' else [f'selection={sel}'])
+                self.assertEqual(plan.hooks.get(exit_world), None if snd == 'stock' else [f'sounds={snd}'])
+                self.assertEqual(plan.hooks.get(loop_hook), ['music-loop=jarlpenguin'] if loop == 'jarlpenguin' else None)
+
+        no_lan = providers.resolve(overrides=['lan=stock', 'music=jarlpenguin'])
+        _, _, java = profile.prepare(self.root, no_lan.enabled, no_lan.libraries)
+        screen = next(f for f in java if f.name == 'Screen.java').read_bytes()
+        self.assertIn(b'"fixes", "audiofix", "drawfix"', screen)
+
+    def test_music_rejects_unreviewed_hooks(self):
+        active, background = 'GameView.didBecomeActive', 'GameView.didEnterBackground'
+        loop_hook = 'AudioPlayer.setNumberOfLoops(II)V'
+        for hook, opts in ((active, [BACK]), (background, [BACK]), (active, [BACK, 'music=jarlpenguin']),
+                           (background, [BACK, 'music=jarlpenguin']), (loop_hook, [BACK, 'music-loop=jarlpenguin'])):
+            extra = replace(FIXTURE, hooks=(hook,))
+            entries = tuple(extra if p == FIXTURE else p for p in providers.PROVIDERS)
+            with patch.object(providers, 'PROVIDERS', entries):
+                with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                    providers.resolve(overrides=opts)
 
     def test_jni_ownership(self):
         method = ('fixture/BackFixture', 'ready', [], 'Z')
