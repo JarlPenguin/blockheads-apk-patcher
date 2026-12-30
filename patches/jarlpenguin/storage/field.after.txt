@@ -1,0 +1,3 @@
+.field private mPaused:Z
+
+.field private mPermissionRequestAttempted:Z

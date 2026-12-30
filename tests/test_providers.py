@@ -80,6 +80,22 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(plan.hooks[active], ['music=fixture'])
             self.assertEqual(plan.hooks[reset], ['selection=jarlpenguin'])
 
+    def test_storage_preserves_upstream_features_and_native_ports(self):
+        ports = [f'{name}=jarlpenguin' for name in ('email', 'selection', 'signs', 'sounds', 'welcome')]
+        for preset in ('split', 'candidate'):
+            for others in ([], ports):
+                base = providers.resolve(preset, overrides=others)
+                plan = providers.resolve(preset, overrides=['storage=jarlpenguin', *others])
+                self.assertEqual(plan, providers.resolve(preset, overrides=[*others, 'storage=jarlpenguin']))
+                self.assertEqual(plan.enabled, base.enabled)
+                self.assertEqual(plan.libraries, base.libraries)
+                self.assertEqual(plan.providers, {**base.providers, 'storage': 'jarlpenguin'})
+                self.assertEqual(json.loads(plan.report())['omitted_upstream'],
+                                 json.loads(base.report())['omitted_upstream'])
+                self.assertEqual(plan.hooks['VerdeActivity.onBackPressed()V'], ['back-button=moyai'])
+                self.assertEqual(plan.hooks['VerdeActivity.onCreate(Landroid/os/Bundle;)V'],
+                                 ['storage=jarlpenguin'])
+
     def test_welcome_with_independent_webview_fixes(self):
         for insets, rescue in itertools.product((False, True), repeat=2):
             disabled = [feature for feature, enabled in
@@ -111,7 +127,10 @@ class ProviderTests(unittest.TestCase):
         report = cli('--show-selection', '--provider', BACK)
         self.assertEqual(report.returncode, 0, report.stderr)
         self.assertEqual(report.stdout, providers.resolve(overrides=[BACK]).report())
+        self.assertEqual(cli('--list-patches').stdout.splitlines(), sorted([*profile.FEATURES, 'storage']))
         for flags in (['--provider', 'privacy'], ['--provider', 'privacy=fixture'],
+                      ['--provider', 'storage=moyai'], ['--profile', 'upstream', '--disable', 'storage'],
+                      ['--disable', 'storage', '--provider', 'storage=jarlpenguin'],
                       ['--disable', 'back-button', '--provider', BACK],
                       ['--provider', BACK, '--provider', 'back-button=moyai'],
                       ['--profile', 'upstream', '--provider', BACK],

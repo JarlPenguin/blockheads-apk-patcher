@@ -4,7 +4,7 @@ The baseline is Moyai's 1.7.6 patcher at `e7ec883`. The default `split` profile 
 
 ## Offline checks
 
-Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste, email rewrite and world selection hook tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the welcome test assembles the two text helpers and runs them on the JVM with a simulated server echo.
+Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste, email rewrite and world selection hook tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the JVM tests exercise the welcome helpers with a simulated server echo and the storage request with simulated Android callbacks.
 
 ```sh
 python build_split.py --list-patches
@@ -46,6 +46,7 @@ These switches are for experiments. Disabling fonts can bring back crashes on ne
 | `run-loop`, `audio-wait`, `paused-audio` | Guard run-loop work, skip the audio-service wait, reduce paused OpenAL polling |
 | `webview-insets`, `webview-rescue` | Welcome page cutout and keyboard layout; handle renderer loss |
 | `export` | Export button, activity, launcher shortcut, strings and database reader |
+| `storage` | Optional post-splash write permission request; defaults to stock |
 | `lan`, `drawfix` | LAN hooks and Java NSD helper; emulator vertex-array workaround |
 | `join-link`, `welcome` | Each controls both its native hooks and its manifest or WebView changes |
 | `music`, `sounds`, `privacy`, `selection`, `email`, `paint`, `signs`, `more-games` | Remaining individual hooks in `libfixes.so`; disabling `more-games` restores the original button |
@@ -102,6 +103,14 @@ Use `--disable signs` for the stock comparison and `--profile split` without ove
 The replacement retains the four weather sources before the original exit runs. Afterward it stops cached effects, including one-shots and both multi-sound collections, and marks the weather sources paused so a new world can resume them. This covers every effect in those caches, including any UI effect started during exit. The MP3 player is separate. Check menu audio and immediate re-entry after ordinary and disconnect-driven exits before changing defaults.
 
 The [original source](patches/integration/README.md) describes its 1.7.5 loader. Here `Screen.fixes` loads `libsfxexitfix.so` once via the provider registry. No separate smali patch is needed.
+
+### Startup storage permission
+
+`--provider storage=jarlpenguin` enables the [post-splash request](patches/jarlpenguin/storage/) in `split` or `candidate`. Both default to `storage=stock`, equivalent to `--disable storage`. There is no `storage=moyai` implementation.
+
+Stock 1.7.6 only asks during startup if expansion metadata is present and the release starts with `6.0.1`. The pinned APK lacks that metadata. The port starts the game without waiting for permission. On API 23 and later, after `SplashScreen.hide`, a focused game window triggers one check per eligible activity instance. If `WRITE_EXTERNAL_STORAGE` is missing, the activity requests it. Grant, denial and cancellation cannot start the game again. Recreating the activity resets the one-shot flag.
+
+The existing denial toast incorrectly names **FRAMED2**. This port preserves the original result handling apart from the duplicate startup calls. It adds no manifest permissions and leaves the camera item's separate request and document-picker export unchanged. Verify grant, refusal, cancellation, focus changes and actual storage access on Android before changing defaults.
 
 ### Server welcome messages
 

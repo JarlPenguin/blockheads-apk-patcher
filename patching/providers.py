@@ -43,6 +43,7 @@ class Provider:
 # lives outside both authors' source trees and is never selected by a preset.
 FIXTURE = profile.ROOT / 'tests/fixtures/back'
 SIGNS = profile.PATCHES / 'jarlpenguin/signs'
+STORAGE = profile.PATCHES / 'jarlpenguin/storage'
 WELCOME = profile.PATCHES / 'jarlpenguin/welcome'
 WEBVIEW = 'smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView'
 PROVIDERS = (
@@ -71,6 +72,14 @@ PROVIDERS = (
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
              initialization=('constructor',), after=('fixes',), before=('lan',),
              hooks=('GameView.actuallyDoExitWorldRightNowReallyNow',)),
+    Provider('storage', 'jarlpenguin',
+             edits=(Edit('smali/com/apportable/Lifecycle$1.smali',
+                         STORAGE / 'splash.before.txt', STORAGE / 'splash.after.txt'),
+                    *(Edit('smali/com/apportable/activity/VerdeActivity.smali',
+                           STORAGE / f'{part}.before.txt', STORAGE / f'{part}.after.txt')
+                      for part in ('field', 'startup', 'request', 'grant', 'deny'))),
+             hooks=('Lifecycle$1.run()V', 'VerdeActivity.onCreate(Landroid/os/Bundle;)V',
+                    'VerdeActivity.onRequestPermissionsResult(I[Ljava/lang/String;[I)V')),
     Provider('welcome', 'jarlpenguin', library='welcomefix',
              sources=(WELCOME / 'welcomefix.c',),
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
@@ -196,6 +205,10 @@ def resolve(preset='split', disable=(), overrides=()):
         raise ValueError('Changing a provider requires the split profile or candidate')
     choices = {f: 'stock' if preset == 'candidate' and f in STOCK else 'moyai'
                for f in profile.FEATURES}
+    # Extra features have no upstream fragments. Keep them out of profile.prepare.
+    if preset != 'upstream':
+        for module in PROVIDERS:
+            choices.setdefault(module.feature, 'stock')
     seen = set()
     for spec in [*(f'{f}=stock' for f in disable), *overrides]:
         feature, sep, name = spec.partition('=')
@@ -203,6 +216,8 @@ def resolve(preset='split', disable=(), overrides=()):
             raise ValueError('Expected --provider FEATURE=PROVIDER')
         if feature not in choices:
             raise ValueError(f'unknown patches: {feature}; see --list-patches')
+        if name == 'moyai' and feature not in profile.FEATURES:
+            raise ValueError(f'No upstream implementation for {feature}')
         if feature in seen:
             raise ValueError(f'Multiple selections for {feature}')
         if preset == 'candidate' and (name == 'fixture' or

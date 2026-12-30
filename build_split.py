@@ -344,7 +344,7 @@ def main():
         if args.disable or args.provider or args.show_selection:
             p.error('use --show-selection separately from --list-patches and --verify-patches')
         if args.list_patches:
-            print(*profile.FEATURES, sep='\n')
+            print(*sorted(selection.providers), sep='\n')
         if args.verify_patches:
             try:
                 profile.verify()

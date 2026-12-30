@@ -1,0 +1,32 @@
+.method public run()V
+    .locals 2
+
+    .prologue
+    .line 282
+    invoke-static {}, Lcom/apportable/activity/VerdeActivity;->getActivity()Lcom/apportable/activity/VerdeActivity;
+
+    move-result-object v0
+
+    if-eqz v0, :done
+
+    invoke-virtual {v0}, Lcom/apportable/activity/VerdeActivity;->primaryContainer()Landroid/widget/FrameLayout;
+
+    move-result-object v1
+
+    if-eqz v1, :done
+
+    invoke-static {v1}, Lcom/apportable/app/SplashScreen;->hide(Landroid/widget/FrameLayout;)V
+
+    # The game window is a dialog. Lifecycle tracks its focus on both edges.
+    invoke-static {}, Lcom/apportable/Lifecycle;->access$000()Z
+
+    move-result v1
+
+    if-eqz v1, :done
+
+    invoke-virtual {v0}, Lcom/apportable/activity/VerdeActivity;->maybeRequestStoragePermission()V
+
+    .line 283
+    :done
+    return-void
+.end method
