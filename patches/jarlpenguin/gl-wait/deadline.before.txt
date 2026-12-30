@@ -1,0 +1,5 @@
+    monitor-enter v6
+
+    move v0, v4
+
+    move v1, v4

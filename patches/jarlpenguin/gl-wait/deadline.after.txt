@@ -1,0 +1,13 @@
+    monitor-enter v6
+
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+
+    move-result-wide v7
+
+    const-wide/16 v9, 0x10
+
+    add-long/2addr v7, v9
+
+    move v0, v4
+
+    move v1, v4

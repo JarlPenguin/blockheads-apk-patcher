@@ -96,6 +96,19 @@ class ProviderTests(unittest.TestCase):
                 self.assertEqual(plan.hooks['VerdeActivity.onCreate(Landroid/os/Bundle;)V'],
                                  ['storage=jarlpenguin'])
 
+    def test_launch_retry_preserves_wait_and_storage_choices(self):
+        for preset, wait, storage in itertools.product(
+                ('split', 'candidate'), ('stock', 'moyai', 'jarlpenguin'), ('stock', 'jarlpenguin')):
+            options = [f'gl-wait={wait}', f'storage={storage}']
+            base = providers.resolve(preset, overrides=options)
+            plan = providers.resolve(preset, overrides=[*options, 'startup-gl=jarlpenguin'])
+            self.assertEqual(plan, providers.resolve(preset, overrides=['startup-gl=jarlpenguin', *options]))
+            self.assertEqual(plan.providers, {**base.providers, 'startup-gl': 'jarlpenguin'})
+            self.assertEqual(plan.enabled, base.enabled - {'startup-gl'})
+            self.assertEqual(plan.libraries, base.libraries)
+            self.assertEqual(json.loads(plan.report())['modules']['startup-gl']['targets'],
+                             ['smali/com/apportable/gl/GLSurfaceView$1.smali'])
+
     def test_camera_permission_is_independent_of_startup_and_export(self):
         for preset in ('split', 'candidate'):
             for startup in ('stock', 'jarlpenguin'):

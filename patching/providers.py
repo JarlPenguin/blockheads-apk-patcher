@@ -47,8 +47,10 @@ class Provider:
 FIXTURE = profile.ROOT / 'tests/fixtures/back'
 CAMERA_PERMISSION = profile.PATCHES / 'jarlpenguin/camera-permission'
 GRANTER = 'smali_classes3/com/noodlecake/utils/NoodlePermissionGranter.smali'
+GL_WAIT = profile.PATCHES / 'jarlpenguin/gl-wait'
 SIGNS = profile.PATCHES / 'jarlpenguin/signs'
 STORAGE = profile.PATCHES / 'jarlpenguin/storage'
+STARTUP_GL = profile.PATCHES / 'jarlpenguin/startup-gl'
 WELCOME = profile.PATCHES / 'jarlpenguin/welcome'
 WEBVIEW = 'smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView'
 PROVIDERS = (
@@ -67,6 +69,11 @@ PROVIDERS = (
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
              initialization=('constructor',), after=('fixes',), before=('lan',),
              hooks=('NSURL.URLWithString:',)),
+    Provider('gl-wait', 'jarlpenguin',
+             edits=tuple(Edit('smali/com/apportable/gl/GLSurfaceView.smali',
+                              GL_WAIT / f'{part}.before.txt', GL_WAIT / f'{part}.after.txt')
+                         for part in ('locals', 'deadline', 'wait')),
+             hooks=('GLSurfaceView.readySurface()V',)),
     Provider('selection', 'jarlpenguin', library='worldselectionfix',
              sources=(profile.PATCHES / 'jarlpenguin/selection/worldselectionfix.c',),
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
@@ -87,6 +94,10 @@ PROVIDERS = (
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
              initialization=('constructor',), after=('fixes',), before=('lan',),
              hooks=('GameView.actuallyDoExitWorldRightNowReallyNow',)),
+    Provider('startup-gl', 'jarlpenguin',
+             edits=(Edit('smali/com/apportable/gl/GLSurfaceView$1.smali',
+                         STARTUP_GL / 'retry.before.txt', STARTUP_GL / 'retry.after.txt'),),
+             hooks=('GLSurfaceView$1.run()V',)),
     Provider('storage', 'jarlpenguin',
              edits=(Edit('smali/com/apportable/Lifecycle$1.smali',
                          STORAGE / 'splash.before.txt', STORAGE / 'splash.after.txt'),

@@ -1,0 +1,23 @@
+    invoke-virtual {v0}, Lcom/apportable/gl/GLSurfaceView;->readySurface()V
+
+    iget-object v0, p0, Lcom/apportable/gl/GLSurfaceView$1;->this$0:Lcom/apportable/gl/GLSurfaceView;
+
+    invoke-virtual {v0}, Lcom/apportable/gl/GLSurfaceView;->getPrimaryContext()Ljavax/microedition/khronos/egl/EGLContext;
+
+    move-result-object v0
+
+    if-nez v0, :cond_0
+
+    invoke-static {}, Lcom/apportable/MainThread;->getHandler()Landroid/os/Handler;
+
+    move-result-object v0
+
+    const-wide/16 v1, 0x64
+
+    invoke-virtual {v0, p0, v1, v2}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    return-void
+
+    :cond_0
+    .line 93
+    new-instance v0, Lcom/apportable/gl/GLSurfaceView$1$1;

@@ -1,0 +1,5 @@
+.method public readySurface()V
+    .locals 7
+
+    .prologue
+    const/4 v3, 0x1

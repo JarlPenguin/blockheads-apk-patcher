@@ -41,7 +41,7 @@ These switches are for experiments. Disabling fonts can bring back crashes on ne
 | `adaptive-icon`, `audio-capture`, `fragile-user-data` | Icon XML and PNG copy, playback capture, uninstall data prompt |
 | `target-sdk`, `cleartext-traffic` | Target SDK 28 and explicit cleartext allowance, separately |
 | `display` | Activity configuration, splash dimensions, main window and dialog cutouts, display listener and native display hooks |
-| `back-button`, `loader-exit` | Move the task to the background on Back; terminate on the loader's failure path |
+| `back-button`, `loader-exit` | Move the task to the background on Back; terminate the process when `BackgroundLibraryLoader.onDestroy()` runs with `isLoaded()` false |
 | `pause`, `gl-wait`, `startup-gl` | Remove the pause interrupt and splash exit; bound the surface wait; retry context creation and pump messages |
 | `run-loop`, `audio-wait`, `paused-audio` | Guard run-loop work, skip the audio-service wait, reduce paused OpenAL polling |
 | `webview-insets`, `webview-rescue` | Welcome page cutout and keyboard layout; handle renderer loss |
@@ -86,6 +86,26 @@ python build_split.py --provider back-button=fixture --show-selection
 Each build writes this JSON to `<build>/selected/selection.json`. It lists providers, omitted upstream features, binary groups, library order, hook owners, and selected modules with their inputs and requirements. The report describes the requested build. Successful packaging and runtime checks are separate steps.
 
 `candidate` is an **experimental baseline**. It keeps `paused-audio`, `audio-wait` and `run-loop` at stock and requires Moyai's `server-directory`, `more-games`, `tls`, `world-credit`, `fonts`, `export` and `drawfix`. Everything else starts at the full control setting. For experiments outside those constraints use `split`. **Restore the full control** with `--profile split` and no `--provider` or `--disable` options.
+
+### GL startup and temporary activities
+
+`split` and `candidate` default to `startup-gl=moyai`. At launch, if the primary EGL context is missing, Moyai schedules another attempt in 100 ms. After launch, each game tick waits for an EGL surface, processing Android messages between attempts. The game can handle a window message while its native timers are still waiting for the tick to finish.
+
+`--provider startup-gl=jarlpenguin` keeps [Moyai's 100 ms launch retry](patches/jarlpenguin/startup-gl/). After launch it follows JarlPenguin's approach: the game calls `readySurface()` once per tick. Pair it with a timed `gl-wait` so native timers can run while the surface is missing:
+
+| `gl-wait` | When the surface is unavailable |
+|---|---|
+| `moyai` (default) | Wait once for up to 50 ms. A wake or interrupt also returns from the call. |
+| `jarlpenguin` | [Recheck on each wake or interrupt](patches/jarlpenguin/gl-wait/) until ready or the 16 ms deadline expires. This leaves the size callback and Android's creation and destruction waits unchanged. |
+| `stock` | Wait indefinitely until ready. This can block the game loop even with `startup-gl=jarlpenguin`. |
+
+Neither timed wait adds a delay when the surface is ready. The deadlines apply to the wait inside `readySurface()`. Acquiring the lock and driver calls can take longer. With `startup-gl=moyai`, both waits still repeat inside the same tick. `--disable startup-gl` removes the launch retry as well, which can let native startup proceed without a context when paired with a timed wait.
+
+```sh
+python build_split.py --provider startup-gl=jarlpenguin --provider gl-wait=jarlpenguin --show-selection
+```
+
+Compare the default, the launch-only override and then both overrides during multiplayer photo selection. Check the connection, first frame, painting and controls after both selection and cancellation. Graphics work can run while the surface is absent, and shorter waits can increase wakeups. Device testing is pending. Omit both overrides to restore Moyai's behavior.
 
 ### Email invitations
 

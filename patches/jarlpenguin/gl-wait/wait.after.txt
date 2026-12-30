@@ -1,0 +1,37 @@
+    :try_start_4
+    invoke-static {}, Landroid/os/SystemClock;->uptimeMillis()J
+
+    move-result-wide v9
+
+    sub-long v9, v7, v9
+
+    long-to-int v5, v9
+
+    if-lez v5, :gl_wait_timeout
+
+    iget-object v5, p0, Lcom/apportable/gl/GLSurfaceView;->mLock:Ljava/lang/Object;
+
+    invoke-virtual {v5, v9, v10}, Ljava/lang/Object;->wait(J)V
+    :try_end_4
+    .catch Ljava/lang/InterruptedException; {:try_start_4 .. :try_end_4} :catch_1
+    .catchall {:try_start_4 .. :try_end_4} :catchall_0
+
+    goto/16 :goto_0
+
+    :gl_wait_timeout
+    :try_start_gl_wait_timeout
+    iget-object v5, p0, Lcom/apportable/gl/GLSurfaceView;->mLock:Ljava/lang/Object;
+
+    invoke-virtual {v5}, Ljava/lang/Object;->notifyAll()V
+
+    monitor-exit v6
+    :try_end_gl_wait_timeout
+    .catchall {:try_start_gl_wait_timeout .. :try_end_gl_wait_timeout} :catchall_0
+
+    return-void
+
+    .line 647
+    :catch_1
+    move-exception v5
+
+    goto/16 :goto_0

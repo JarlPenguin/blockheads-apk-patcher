@@ -1,0 +1,15 @@
+    :try_start_4
+    iget-object v5, p0, Lcom/apportable/gl/GLSurfaceView;->mLock:Ljava/lang/Object;
+
+    invoke-virtual {v5}, Ljava/lang/Object;->wait()V
+    :try_end_4
+    .catch Ljava/lang/InterruptedException; {:try_start_4 .. :try_end_4} :catch_1
+    .catchall {:try_start_4 .. :try_end_4} :catchall_0
+
+    goto/16 :goto_0
+
+    .line 647
+    :catch_1
+    move-exception v5
+
+    goto/16 :goto_0

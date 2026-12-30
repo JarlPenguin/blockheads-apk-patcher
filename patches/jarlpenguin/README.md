@@ -9,10 +9,14 @@ for their game-derived context and provenance.
 
 The following independently testable implementations come from
 [JarlPenguin/blockheads-android-patches](https://github.com/JarlPenguin/blockheads-android-patches).
-The [email invitation fix](email/), [world selection fix](selection/), [sign editor](signs/),
+The [email invitation fix](email/), [16 ms surface wait](gl-wait/), [world selection fix](selection/), [sign editor](signs/),
 [world-exit sound cleanup](sounds/), [startup storage request](storage/) and [welcome message fix](welcome/)
 are source ports under [GPL-3.0-only](LICENSE).
 See the [inventory](../integration/README.md) for changes and game-derived context.
+
+**Licence exception:** [GL startup](startup-gl/) follows JarlPenguin's approach
+after launch. The 100 ms launch retry comes from Moyai and retains its
+[PolyForm Noncommercial 1.0.0 terms and Required Notice](../../LICENSE.md).
 
 Use `<feature>/` for the feature's own sources, decoded edits and tests. Keep
 Moyai headers, `moyai.Screen`, loader changes and other fork-specific adapters
