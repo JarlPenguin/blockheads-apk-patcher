@@ -4,7 +4,7 @@ The baseline is Moyai's 1.7.6 patcher at `e7ec883`. The default `split` profile 
 
 ## Offline checks
 
-Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste and email rewrite tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the welcome test assembles the two text helpers and runs them on the JVM with a simulated server echo.
+Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste, email rewrite and world selection hook tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the welcome test assembles the two text helpers and runs them on the JVM with a simulated server echo.
 
 ```sh
 python build_split.py --list-patches
@@ -76,6 +76,14 @@ Each build writes this JSON to `<build>/selected/selection.json`. It lists provi
 The replacement handles both `ShareUI` and `LoadWorldUI` through `+[NSURL URLWithString:]`. It matches the game's invitation email template, inserts the missing “to” in “device to join” and percent-encodes the entire join link inside the body. The subject, Copy action and unrelated URLs stay on their original paths. `Screen.fixes` loads `libmailinvitefix.so` once. See the [source record](patches/integration/README.md).
 
 The game opens an `ACTION_VIEW` intent. The receiving app's parser matters: in an Android 15 host test, `android.net.MailTo.parse` decoded the query before splitting fields and still truncated the link. A parser that splits the encoded fields first recovered the whole link. For each screen, compare an unsent draft with Copy in the target mail app. Check both `ip`/`port` and `id` links, including a name with existing percent escapes.
+
+### World selection
+
+`--provider selection=jarlpenguin` loads [JarlPenguin's world selection fix](patches/jarlpenguin/selection/worldselectionfix.c) through `Screen.fixes`. It suppresses every call to `MainMenuUI.selectMostRecentlyPlayedWorld`. Both `split` and `candidate` default to Moyai's guard, which suppresses the reset only during `GameView.didBecomeActive`. Use `--disable selection` for stock behavior.
+
+The only caller found in 1.7.6 is the resume path. The menu initializer already sets the initial selection and scroll position. On resume, `gameSavesChanged` updates the titles and releases the preview before the reset would discard the user's navigation. The port leaves both that refresh and `GameView.didBecomeActive` untouched. Recheck callers when changing game versions.
+
+On native and translated Android, check cold starts with and without saves. Select an older world or open Create, Join or Options, then return from Home, lock and rotation. Check the selected world and preview after adding or deleting a save, and confirm an external join link still opens its intended destination.
 
 ### Sign editor
 

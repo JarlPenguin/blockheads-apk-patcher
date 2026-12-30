@@ -51,8 +51,9 @@ class ProviderTests(unittest.TestCase):
                 providers.resolve(overrides=[BACK])
 
     def test_providers_sharing_load_anchors(self):
-        ports = {'email=jarlpenguin': 'mailinvitefix', 'signs=jarlpenguin': 'signfix',
-                 'sounds=jarlpenguin': 'sfxexitfix', 'welcome=jarlpenguin': 'welcomefix'}
+        ports = {'email=jarlpenguin': 'mailinvitefix', 'selection=jarlpenguin': 'worldselectionfix',
+                 'signs=jarlpenguin': 'signfix', 'sounds=jarlpenguin': 'sfxexitfix',
+                 'welcome=jarlpenguin': 'welcomefix'}
         for preset in ('split', 'candidate'):
             for choices in itertools.chain.from_iterable(
                     itertools.combinations(ports, n) for n in range(2, len(ports) + 1)):
@@ -65,6 +66,19 @@ class ProviderTests(unittest.TestCase):
                     for module in plan.modules:
                         for target in module.hooks:
                             self.assertEqual(plan.hooks[target], [f'{module.feature}={module.name}'])
+
+    def test_selection_leaves_resume_available_to_audio(self):
+        active = 'GameView.didBecomeActive'
+        reset = 'MainMenuUI.selectMostRecentlyPlayedWorld'
+        # Only simulate the hook claim; audio recovery is a separate port.
+        audio = providers.Provider('music', 'fixture', library='audiofixture', sources=FIXTURE.sources,
+                                   initialization=FIXTURE.initialization, hooks=(active,))
+        with patch.object(providers, 'PROVIDERS', (*providers.PROVIDERS, audio)):
+            with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                providers.resolve(overrides=['music=fixture'])
+            plan = providers.resolve(overrides=['selection=jarlpenguin', 'music=fixture'])
+            self.assertEqual(plan.hooks[active], ['music=fixture'])
+            self.assertEqual(plan.hooks[reset], ['selection=jarlpenguin'])
 
     def test_welcome_with_independent_webview_fixes(self):
         for insets, rescue in itertools.product((False, True), repeat=2):
