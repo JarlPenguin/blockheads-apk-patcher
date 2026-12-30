@@ -56,6 +56,21 @@ These switches are for experiments. Disabling fonts can bring back crashes on ne
 
 The ABI declarations, `Screen.start` and `Screen.fixes` stay in place. LAN uses the activity reference from `Screen.start` even when `display` is off. The welcome page's own cutout handling belongs to `webview-insets`. Disabling all features still leaves the translation infrastructure.
 
+### Shared manifest settings
+
+`split` and `candidate` keep Moyai's four edits by default. They already cover the changes in JarlPenguin's `audio-record-keep-saves.patch` and `bump-target-sdk.patch`. Each switch is independent. Disabling an application attribute removes it, leaving Android's default in effect.
+
+| Switch | Default build | With `--disable` |
+|---|---|---|
+| `audio-capture` | `allowAudioPlaybackCapture="true"` lets authorized recording apps [capture eligible game playback](https://developer.android.com/media/platform/av-capture) on Android 10+. It grants no microphone permission. | Targets 27 and 28 both default to restricting capture by other ordinary apps. |
+| `fragile-user-data` | `hasFragileUserData="true"` lets Android 10+ offer to keep local app data during uninstall. The prompt depends on the uninstaller. | The game makes no request for that prompt. |
+| `target-sdk` | Target SDK 28. | Return to the game's target SDK 27. |
+| `cleartext-traffic` | `usesCleartextTraffic="true"` permits unencrypted traffic in clients that honor the app policy. | With this manifest, Android 9+ defaults to blocking cleartext at target 28 and permitting it at target 27. |
+
+**Protect your saves.** The uninstall prompt does not create a backup, export worlds, or migrate them between differently signed APKs. The original APK lacks this flag and the patcher's export feature. Uninstalling it can delete your worlds. For patched builds, keep your signing key and [export worlds](README.md#export-a-world) before uninstalling. The patcher provides no world import.
+
+The translator keeps `multiArch="true"`. `--prefer64` removes the `use32bitAbi="true"` preference. Apportable's `abi_list` lists `armv7a arm64-v8a x86_64` in both modes. Check the APK's `lib/` directories for the actual payload: ARMv7 and ARM64 are always included, and `--x86` adds x86-64.
+
 ## Choose an implementation
 
 `--provider FEATURE=NAME` selects one owner for the entire feature. `moyai` uses the existing implementation; `stock` omits its edits and is equivalent to `--disable FEATURE`. A feature can be specified only once. `upstream` rejects all overrides.
