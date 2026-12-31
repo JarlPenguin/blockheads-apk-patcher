@@ -108,6 +108,14 @@ python build_split.py --provider startup-gl=jarlpenguin --provider gl-wait=jarlp
 
 Compare the default, the launch-only override and then both overrides during multiplayer photo selection. Check the connection, first frame, painting and controls after both selection and cancellation. Graphics work can run while the surface is absent, and shorter waits can increase wakeups. Device testing is pending. Omit both overrides to restore Moyai's behavior.
 
+### Paint mixer
+
+`split` and `candidate` default to `paint=moyai`. When the mixer updates without a current OpenGL context, Moyai schedules one more `updateMix` at the next draw. That can restore the photo previews. It leaves the background and arrow alone. Use `--disable paint` for stock behavior.
+
+`--provider paint=jarlpenguin` selects [JarlPenguin's mixer hooks](patches/jarlpenguin/paint/paintmixfix.c) independently of `startup-gl` and `gl-wait`. The hooks check for a current context after item selection and before drawing. They reload the background and arrow via the game's texture-pack switch and rebuild invalid photo previews, waiting 500 ms after a failed preview repair. A new item resets the shared retry state. In 1.7.6 the background and arrow have no HD copies. With HD enabled, the texture-pack switch can skip both files and repeat the lookup every frame.
+
+Test the first photo in a world, a second photo, cancellation and changing pigments with HD on and off. Compare the panel background, arrow, source and mixed previews. The painting on the easel in the world uses a different texture. This option leaves it alone.
+
 ### Email invitations
 
 `--provider email=jarlpenguin` selects [JarlPenguin's invitation fix](patches/jarlpenguin/email/mailinvitefix.c) in `split` or `candidate`. Both presets default to Moyai's `ShareUI` implementation. Use `--disable email` for the stock behavior.

@@ -54,7 +54,8 @@ class ProviderTests(unittest.TestCase):
                 providers.resolve(overrides=[BACK])
 
     def test_providers_sharing_load_anchors(self):
-        ports = {'email=jarlpenguin': 'mailinvitefix', 'selection=jarlpenguin': 'worldselectionfix',
+        ports = {'email=jarlpenguin': 'mailinvitefix', 'paint=jarlpenguin': 'paintmixfix',
+                 'selection=jarlpenguin': 'worldselectionfix',
                  'signs=jarlpenguin': 'signfix', 'sounds=jarlpenguin': 'sfxexitfix',
                  'welcome=jarlpenguin': 'welcomefix'}
         for preset in ('split', 'candidate'):
@@ -84,7 +85,7 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(plan.hooks[reset], ['selection=jarlpenguin'])
 
     def test_storage_preserves_upstream_features_and_native_ports(self):
-        ports = [f'{name}=jarlpenguin' for name in ('email', 'selection', 'signs', 'sounds', 'welcome')]
+        ports = [f'{name}=jarlpenguin' for name in ('email', 'paint', 'selection', 'signs', 'sounds', 'welcome')]
         for preset in ('split', 'candidate'):
             for others in ([], ports):
                 base = providers.resolve(preset, overrides=others)
@@ -319,6 +320,35 @@ class ProviderTests(unittest.TestCase):
             extra = replace(FIXTURE, hooks=(hook,))
             entries = tuple(extra if p == FIXTURE else p for p in providers.PROVIDERS)
             with patch.object(providers, 'PROVIDERS', entries):
+                with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                    providers.resolve(overrides=opts)
+
+    def test_paint_preserves_lifecycle_and_audio(self):
+        for preset, wait, startup, lan in itertools.product(
+                ('split', 'candidate'), ('stock', 'moyai', 'jarlpenguin'),
+                ('stock', 'moyai', 'jarlpenguin'), ('stock', 'moyai')):
+            opts = [f'gl-wait={wait}', f'startup-gl={startup}', f'lan={lan}', 'music=jarlpenguin']
+            with self.subTest(preset=preset, opts=opts):
+                base = providers.resolve(preset, overrides=opts)
+                plan = providers.resolve(preset, overrides=[*opts, 'paint=jarlpenguin'])
+                self.assertEqual(plan, providers.resolve(preset, overrides=['paint=jarlpenguin', *opts]))
+                self.assertEqual(plan.providers, {**base.providers, 'paint': 'jarlpenguin'})
+                self.assertEqual(plan.enabled, base.enabled - {'paint'})
+                libs = base.libraries.copy()
+                libs.insert(libs.index('lan' if lan == 'moyai' else 'audiofix'), 'paintmixfix')
+                self.assertEqual(plan.libraries, libs)
+                self.assertEqual([m for m in plan.modules if m.feature != 'paint'], base.modules)
+
+    def test_paint_rejects_unreviewed_hooks(self):
+        render = 'PaintMixUI.render:translation:pinchScale:'
+        set_wb = 'PaintMixUI.setWorkbench:blockhead:craftableItemObject:'
+        update_mix = 'PaintMixUI.updateMix'
+
+        for hook, opts in ((render, [BACK]), (render, [BACK, 'paint=jarlpenguin']),
+                           (set_wb, [BACK, 'paint=jarlpenguin']), (update_mix, [BACK])):
+            extra = replace(FIXTURE, hooks=(hook,))
+            entries = tuple(extra if p == FIXTURE else p for p in providers.PROVIDERS)
+            with self.subTest(hook=hook, opts=opts), patch.object(providers, 'PROVIDERS', entries):
                 with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
                     providers.resolve(overrides=opts)
 
