@@ -114,7 +114,7 @@ Compare the default, the launch-only override and then both overrides during mul
 
 `--provider paint=jarlpenguin` selects [JarlPenguin's mixer hooks](patches/jarlpenguin/paint/paintmixfix.c) independently of `startup-gl` and `gl-wait`. The hooks check for a current context after item selection and before drawing. In 1.7.6 the background and arrow have no HD copies. The fork reloads them through the game's normal image loader and keeps the same cache entries and HD setting.
 
-The hooks rebuild invalid photo previews, waiting 500 ms after a failed preview repair. A new item resets the shared retry state.
+The hooks rebuild invalid photo previews only while using the easel. The first repair runs as soon as a context is current. Failed file and preview repairs retry independently after 500 ms. Each panel tracks its own retries and a new item clears both delays.
 
 Test the first photo in a world, a second photo, cancellation and changing pigments with HD on and off. Compare the panel background, arrow, source and mixed previews. The painting on the easel in the world uses a different texture. This option leaves it alone.
 

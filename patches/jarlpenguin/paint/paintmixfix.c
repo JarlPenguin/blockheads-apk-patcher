@@ -31,6 +31,8 @@
  *
  * Modified 2026-12-31 for 1.7.6: reload from basePath. Neither of the
  * two files has an HD copy, so switching texture packs can skip both.
+ * Modified 2026-12-31: track file and easel preview retry deadlines per
+ * panel via an associated NSMutableData buffer (fixed 500 ms backoff).
  *
  * This is a workaround: the textures are still created in a contextless
  * window, they are repaired afterwards. Preventing the construction would
@@ -94,6 +96,8 @@ static Class      (*getClass)(const char *);
 static Method     (*getInstMethod)(Class, SEL);
 static IMP        (*setImp)(Method, IMP);
 static IMP        (*getImp)(Method);
+static id         (*getAssoc)(id, const void *);
+static void       (*setAssoc)(id, const void *, id, uintptr_t);
 static void       *g_msgSend;
 
 /* Optional: present in libobjc2, absent in some older Apportable drops.
@@ -109,9 +113,12 @@ static const char *(*getTypeEnc)(Method);
 #define MSG_id(o,s)      (((id           (*)(id,SEL))g_msgSend)((o),(s)))
 #define MSG_v(o,s)       (((void         (*)(id,SEL))g_msgSend)((o),(s)))
 #define MSG_c(o,s)       (((char         (*)(id,SEL))g_msgSend)((o),(s)))
+#define MSG_i(o,s)       (((int          (*)(id,SEL))g_msgSend)((o),(s)))
 #define MSG_d(o,s)       (((double       (*)(id,SEL))g_msgSend)((o),(s)))
-#define MSG_str(o,s)     (((const char *(*)(id,SEL))g_msgSend)((o),(s)))
+#define MSG_p(o,s)       (((void        *(*)(id,SEL))g_msgSend)((o),(s)))
+#define MSG_str(o,s)     (((const char  *(*)(id,SEL))g_msgSend)((o),(s)))
 #define MSG_id_id(o,s,a) (((id           (*)(id,SEL,id))g_msgSend)((o),(s),(a)))
+#define MSG_id_sz(o,s,a) (((id           (*)(id,SEL,size_t))g_msgSend)((o),(s),(a)))
 #define MSG_c_id(o,s,a)  (((char         (*)(id,SEL,id))g_msgSend)((o),(s),(a)))
 #define MSG_v_c(o,s,a)   (((void         (*)(id,SEL,char))g_msgSend)((o),(s),(a)))
 
@@ -286,14 +293,50 @@ typedef void (*setwb_fn)(id, SEL, id, id, id);
 static render_fn g_origRender;
 static setwb_fn  g_origSetWorkbench;
 
-static int     g_mixHealed = 0;
-static int64_t g_nextTry   = 0;
-
 static int64_t now_ms(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+#define RETRY_DELAY_MS         500
+#define ASSOC_RETAIN_NONATOMIC 1
+#define WORKBENCH_EASEL        24
+
+/* Private address used as the ObjC associated-object key per panel. */
+static char g_retryKey;
+
+static int64_t *retry_deadlines(id self, int create)
+{
+    id data = getAssoc(self, &g_retryKey);
+    if (!data) {
+        if (!create) return 0;
+        Class dataCls = getClass("NSMutableData");
+        if (!dataCls) return 0;
+        data = MSG_id_sz(dataCls, selReg("dataWithLength:"), sizeof(int64_t) * 2);
+        if (!data) return 0;
+        int64_t *buf = (int64_t *)MSG_p(data, selReg("mutableBytes"));
+        if (!buf) return 0;
+        buf[0] = 0;
+        buf[1] = 0;
+        setAssoc(self, &g_retryKey, data, ASSOC_RETAIN_NONATOMIC);
+        return buf;
+    }
+    return (int64_t *)MSG_p(data, selReg("mutableBytes"));
+}
+
+static int retry_due(int64_t *state, int idx, int64_t *now, int *have_now)
+{
+    if (!state || state[idx] == 0) return 1;
+    if (!*have_now) { *now = now_ms(); *have_now = 1; }
+    return *now >= state[idx];
+}
+
+static void record_failure(id self, int64_t **state, int idx)
+{
+    if (!*state) *state = retry_deadlines(self, 1);
+    if (*state) (*state)[idx] = now_ms() + RETRY_DELAY_MS;
 }
 
 /* nil counts as healthy - nothing to repair */
@@ -342,9 +385,26 @@ static void heal_paintmix(id self, const char *where)
         return;
     }
 
-    int did = 0;
-    did |= heal_file_texture(*(id *)((char *)self + IV_BG),    "background");
-    did |= heal_file_texture(*(id *)((char *)self + IV_ARROW), "arrow");
+    int64_t *state = retry_deadlines(self, 0);
+    int64_t  now = 0;
+    int      have_now = 0;
+    int      did_files = 0;
+    int      did_mix = 0;
+
+    id bg = *(id *)((char *)self + IV_BG);
+    id arrow = *(id *)((char *)self + IV_ARROW);
+    if (tex_name(bg) != 0 && tex_name(arrow) != 0) {
+        if (state) state[0] = 0;
+    } else if (retry_due(state, 0, &now, &have_now)) {
+        int fixed = heal_file_texture(bg, "background") |
+                    heal_file_texture(arrow, "arrow");
+        if (tex_name(bg) != 0 && tex_name(arrow) != 0) {
+            if (state) state[0] = 0;
+            did_files = fixed;
+        } else {
+            record_failure(self, &state, 0);
+        }
+    }
 
     id raw = *(id *)((char *)self + IV_RAW);
     id out = *(id *)((char *)self + IV_OUT);
@@ -352,23 +412,38 @@ static void heal_paintmix(id self, const char *where)
          tex_name(raw), tex_name(out));
 
     if (tex_name(raw) != 0 && tex_name(out) != 0) {
-        g_mixHealed = 0;                 /* healthy - re-arm for next time */
-    } else if (!g_mixHealed && now_ms() >= g_nextTry) {
-        /* updateMix rebuilds both painting textures from
-           incomingCraftableItemObject. Unconditional, no early out, but it
-           decodes and re-encodes a PNG - run it once per breakage. */
-        MSG_v(self, selReg("updateMix"));
+        if (state) state[1] = 0;
+    } else {
+        id wb = MSG_id(self, selReg("workbench"));
+        if (wb && MSG_i(wb, selReg("type")) == WORKBENCH_EASEL &&
+            retry_due(state, 1, &now, &have_now)) {
+            /* updateMix rebuilds both painting textures from
+               incomingCraftableItemObject. Unconditional, no early out, but it
+               decodes and re-encodes a PNG - throttle on failure. */
+            MSG_v(self, selReg("updateMix"));
 
-        id r2 = *(id *)((char *)self + IV_RAW);
-        id o2 = *(id *)((char *)self + IV_OUT);
-        g_mixHealed = (tex_name(r2) != 0 && tex_name(o2) != 0);
-        if (!g_mixHealed) g_nextTry = now_ms() + 500;
-        did = 1;
-        LOGV("updateMix at %s -> raw=%u out=%u ok=%d",
-             where, tex_name(r2), tex_name(o2), g_mixHealed);
+            id r2 = *(id *)((char *)self + IV_RAW);
+            id o2 = *(id *)((char *)self + IV_OUT);
+            int ok = (tex_name(r2) != 0 && tex_name(o2) != 0);
+            if (ok) {
+                if (state) state[1] = 0;
+                did_mix = 1;
+            } else {
+                record_failure(self, &state, 1);
+            }
+            LOGV("updateMix at %s -> raw=%u out=%u ok=%d",
+                 where, tex_name(r2), tex_name(o2), ok);
+        }
     }
 
-    if (did) LOGI("repaired PaintMixUI textures (%s)", where);
+    if (state && state[0] == 0 && state[1] == 0)
+        setAssoc(self, &g_retryKey, 0, ASSOC_RETAIN_NONATOMIC);
+
+    if (did_files || did_mix)
+        LOGI("repaired PaintMixUI %s textures (%s)",
+             did_files && did_mix ? "file and preview" :
+             did_files ? "file" : "preview",
+             where);
 }
 
 static void my_render(id self, SEL _cmd, float dt, int tx, int ty, float sc)
@@ -380,8 +455,8 @@ static void my_render(id self, SEL _cmd, float dt, int tx, int ty, float sc)
 static void my_setWorkbench(id self, SEL _cmd, id wb, id bh, id item)
 {
     g_origSetWorkbench(self, _cmd, wb, bh, item);
-    g_mixHealed = 0;                     /* new item, new textures */
-    g_nextTry   = 0;
+    if (getAssoc(self, &g_retryKey))
+        setAssoc(self, &g_retryKey, 0, ASSOC_RETAIN_NONATOMIC);
     heal_paintmix(self, "setWorkbench");
 }
 
@@ -394,8 +469,12 @@ static int install(void) {
     cls = getClass("PaintMixUI");
     if (!cls) { LOGE("PaintMixUI not present - load point too early"); return 0; }
 
-    /* 2 - heal_file_texture and heal_paintmix call through objc_msgSend */
-    if (!g_msgSend) { LOGE("objc_msgSend missing"); return 0; }
+    /* 2 - heal_file_texture and heal_paintmix call through objc_msgSend
+       and associated-object APIs */
+    if (!g_msgSend || !getAssoc || !setAssoc) {
+        LOGE("objc_msgSend or associated-object symbols missing");
+        return 0;
+    }
 
     /* 3 */
     mRender = getInstMethod(cls, selReg("render:translation:pinchScale:"));
@@ -463,13 +542,16 @@ static void init(void) {
     getInstMethod = dlsym(g_sys, "class_getInstanceMethod");
     setImp        = dlsym(g_sys, "method_setImplementation");
     getImp        = dlsym(g_sys, "method_getImplementation");
+    getAssoc      = dlsym(g_sys, "objc_getAssociatedObject");
+    setAssoc      = dlsym(g_sys, "objc_setAssociatedObject");
     g_msgSend     = dlsym(g_sys, "objc_msgSend");
 
     getIvar       = dlsym(g_sys, "class_getInstanceVariable");   /* optional */
     ivarOff       = dlsym(g_sys, "ivar_getOffset");              /* optional */
     getTypeEnc    = dlsym(g_sys, "method_getTypeEncoding");      /* optional */
 
-    if (!selReg || !getClass || !getInstMethod || !setImp || !getImp) {
+    if (!selReg || !getClass || !getInstMethod || !setImp || !getImp ||
+        !getAssoc || !setAssoc) {
         LOGE("runtime symbols missing"); return;
     }
     if (!getIvar || !ivarOff)
