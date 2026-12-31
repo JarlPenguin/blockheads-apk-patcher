@@ -156,6 +156,25 @@ class ProviderTests(unittest.TestCase):
             self.assertNotIn(b'Screen;->typed(', patch)
             self.assertNotIn(b'Screen;->shown(', patch)
 
+    def test_webview_orientation_preserves_shared_webview_and_display_choices(self):
+        for preset, display, insets, rescue, welcome in itertools.product(
+                ('split', 'candidate'), (False, True), (False, True),
+                (False, True), ('moyai', 'stock', 'jarlpenguin')):
+            disabled = [feature for feature, on in (
+                ('display', display), ('webview-insets', insets), ('webview-rescue', rescue)) if not on]
+            base_overrides = [f'welcome={welcome}']
+            base = providers.resolve(preset, disable=disabled, overrides=base_overrides)
+            overrides = [*base_overrides, 'webview-orientation=jarlpenguin']
+            plan = providers.resolve(preset, disable=disabled, overrides=overrides)
+            self.assertEqual(plan, providers.resolve(preset, disable=disabled, overrides=overrides[::-1]))
+            self.assertEqual(plan.enabled, base.enabled)
+            self.assertEqual(plan.libraries, base.libraries)
+            self.assertEqual(plan.hooks, base.hooks)
+            self.assertEqual(plan.providers, {**base.providers, 'webview-orientation': 'jarlpenguin'})
+            self.assertEqual(plan.providers['more-games'], 'moyai')
+            self.assertEqual(json.loads(plan.report())['modules']['webview-orientation']['targets'],
+                             ['AndroidManifest.xml'])
+
     def test_chains_survive_independent_omissions(self):
         features = ('display', 'join-link', 'lan', 'export', 'drawfix')
         for switches in itertools.product((False, True), repeat=len(features)):
@@ -177,7 +196,8 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(report.returncode, 0, report.stderr)
         self.assertEqual(report.stdout, providers.resolve(overrides=[BACK]).report())
         self.assertEqual(cli('--list-patches').stdout.splitlines(),
-                         sorted([*profile.FEATURES, 'storage', 'camera-permission', 'camera-save', 'music-loop']))
+                         sorted([*profile.FEATURES, 'storage', 'camera-permission', 'camera-save',
+                                 'music-loop', 'webview-orientation']))
         for flags in (['--provider', 'privacy'], ['--provider', 'privacy=fixture'],
                       ['--provider', 'storage=moyai'], ['--profile', 'upstream', '--disable', 'storage'],
                       ['--disable', 'storage', '--provider', 'storage=jarlpenguin'],

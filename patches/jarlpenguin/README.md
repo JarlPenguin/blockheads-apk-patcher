@@ -11,7 +11,8 @@ The following independently testable implementations come from
 [JarlPenguin/blockheads-android-patches](https://github.com/JarlPenguin/blockheads-android-patches).
 The [email invitation fix](email/), [16 ms surface wait](gl-wait/), [music recovery](music/),
 [music looping](music-loop/), [paint mixer](paint/), [world selection fix](selection/), [sign editor](signs/),
-[world-exit sound cleanup](sounds/), [startup storage request](storage/) and [welcome message fix](welcome/)
+[world-exit sound cleanup](sounds/), [startup storage request](storage/),
+[WebView orientation](webview-orientation/) and [welcome message fix](welcome/)
 are source ports under [GPL-3.0-only](LICENSE).
 See the [inventory](../integration/README.md) for changes and game-derived context.
 

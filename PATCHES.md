@@ -45,6 +45,7 @@ These switches are for experiments. Disabling fonts can bring back crashes on ne
 | `pause`, `gl-wait`, `startup-gl` | Remove the pause interrupt and splash exit; bound the surface wait; retry context creation and pump messages |
 | `run-loop`, `audio-wait`, `paused-audio` | Guard run-loop work, skip the audio-service wait, reduce paused OpenAL polling |
 | `webview-insets`, `webview-rescue` | Welcome page cutout and keyboard layout; handle renderer loss |
+| `webview-orientation` | Optional `BlockheadsWebView` orientation and `screenSize` manifest change; defaults to stock |
 | `export` | Export button, activity, launcher shortcut, strings and database reader |
 | `storage` | Optional post-splash write permission request; defaults to stock |
 | `camera-permission` | Optional camera item storage request; defaults to stock |
@@ -201,6 +202,12 @@ For an optional host replay, install `unicorn` 2.x and set `CAMERA_GAME_APK` to 
 During welcome page composition, `libwelcomefix.so` suppresses the game's newline conversion and printable-ASCII filter. The editor receives the raw message, including literal `&#65;` and `<br/>`. Done sends the editor text to the existing JNI method before rebuilding the preview. This selection omits Moyai's entity encoder and the calls to `Screen.typed` and `Screen.shown`.
 
 Both the initial page and the preview convert newlines to `<br/>` only when the message contains no `<`. Even `5 < 10` disables conversion, so line breaks can collapse in the WebView. HTML entities can render as characters while remaining literal in the editor. Test two saves and reopens on a disposable server, including blank lines and emoji, before changing defaults. Compare the editor, stored value and displayed page separately.
+
+### WebView orientation
+
+`--provider webview-orientation=jarlpenguin` applies [one checked manifest edit](patches/jarlpenguin/webview-orientation/) to `BlockheadsWebView` (used for both Instructions and server welcome) in `split` or `candidate`. Both default to `stock`, equivalent to `--disable webview-orientation`. There is no `webview-orientation=moyai` implementation.
+
+It adds `android:screenOrientation="behind"` to request the orientation of the activity underneath and adds `screenSize` to `android:configChanges`. No renderer port or native/JNI change is included; Moyai's `webview-rescue`, `webview-insets`, `more-games`, `display` and `welcome` stay unchanged. See the [source record](patches/integration/README.md).
 
 ### Test the Back replacement and rollback
 

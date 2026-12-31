@@ -55,6 +55,7 @@ STORAGE = profile.PATCHES / 'jarlpenguin/storage'
 STARTUP_GL = profile.PATCHES / 'jarlpenguin/startup-gl'
 WELCOME = profile.PATCHES / 'jarlpenguin/welcome'
 WEBVIEW = 'smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView'
+WEBVIEW_ORIENTATION = profile.PATCHES / 'jarlpenguin/webview-orientation'
 PROVIDERS = (
     Provider('camera-save', 'jarlpenguin',
              arm_words=(('libApplication.so', profile.PATCHES / 'jarlpenguin/camera-save/armv7.txt'),),
@@ -132,6 +133,10 @@ PROVIDERS = (
                       for part in ('field', 'startup', 'request', 'grant', 'deny'))),
              hooks=('Lifecycle$1.run()V', 'VerdeActivity.onCreate(Landroid/os/Bundle;)V',
                     'VerdeActivity.onRequestPermissionsResult(I[Ljava/lang/String;[I)V')),
+    Provider('webview-orientation', 'jarlpenguin',
+             edits=(Edit('AndroidManifest.xml',
+                         WEBVIEW_ORIENTATION / 'activity.before.txt',
+                         WEBVIEW_ORIENTATION / 'activity.after.txt'),)),
     Provider('welcome', 'jarlpenguin', library='welcomefix',
              sources=(WELCOME / 'welcomefix.c',),
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
