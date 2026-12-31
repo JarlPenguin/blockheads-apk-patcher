@@ -38,6 +38,10 @@ composed-character ranges. The sign port's licence and dependencies apply.
 
 - `camera-save=jarlpenguin`: [assembly](../jarlpenguin/camera-save/camera-save.S), [generator](../jarlpenguin/camera-save/generate.py), [checked instruction table](../jarlpenguin/camera-save/armv7.txt) and [ARM replay](../../tests/camera/replay.py), new LLM-assisted work for this fork. Original instruction context and offsets come from the pinned 1.7.6 ARMv7 `libApplication.so` (`733d821027d69de329d0ba171df2e6013d612edf5a4d327badd001acc30b94c7`). Uses the album routine, camera alert, and title and format string from `GameView.mainThreadFileWriteFailed:`. No 1.7.5 source, new library or JNI dependency. The builder applies the table separately from the upstream binary groups. Game rights remain with their owners; no additional licence grant or distribution approval is asserted.
 
+## New WebView insets helper for 1.7.6
+
+`webview-insets=jarlpenguin`: [PageInsets.java](../jarlpenguin/webview-insets/PageInsets.java) and [one checked edit](../jarlpenguin/webview-insets/) are new LLM-assisted work for this fork. The context comes from `com.noodlecake.noodlewebview.BlockheadsWebView.onCreate` in the pinned 1.7.6 `classes3.dex`. On Android 11+, the helper pads only the bottom for the live keyboard and shifts overlapping top-corner buttons inward, or drops the button row below a cutout on narrow windows so the editor stays beneath them; text can scroll behind a camera. It leaves the separate welcome edits untouched. No 1.7.5 import, Moyai APIs, JNI or native library. Game rights remain with their owners. No additional licence grant or distribution approval is asserted.
+
 ## Before distribution
 
 Record each module's author and notices, exact repository revision and original

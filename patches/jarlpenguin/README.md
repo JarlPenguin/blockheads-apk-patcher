@@ -1,8 +1,10 @@
 # Standalone patches
 
-**New for 1.7.6:** [camera permission](camera-permission/) and
-[camera save feedback](camera-save/) were developed in this fork. Both use
-the `jarlpenguin` provider name. See the [source notes](../integration/README.md#new-camera-repairs-for-176)
+**New for 1.7.6:** [camera permission](camera-permission/),
+[camera save feedback](camera-save/) and [WebView insets](webview-insets/) were
+developed in this fork. All three use the `jarlpenguin` provider name. See the
+[source notes](../integration/README.md#new-camera-repairs-for-176) and
+[WebView insets notes](../integration/README.md#new-webview-insets-helper-for-176)
 for their game-derived context and provenance.
 
 ## Ports from 1.7.5

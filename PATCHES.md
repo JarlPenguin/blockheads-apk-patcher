@@ -44,7 +44,7 @@ These switches are for experiments. Disabling fonts can bring back crashes on ne
 | `back-button`, `loader-exit` | Move the task to the background on Back; terminate the process when `BackgroundLibraryLoader.onDestroy()` runs with `isLoaded()` false |
 | `pause`, `gl-wait`, `startup-gl` | Remove the pause interrupt and splash exit; bound the surface wait; retry context creation and pump messages |
 | `run-loop`, `audio-wait`, `paused-audio` | Guard run-loop work, skip the audio-service wait, reduce paused OpenAL polling |
-| `webview-insets`, `webview-rescue` | Welcome page cutout and keyboard layout; handle renderer loss |
+| `webview-insets`, `webview-rescue` | Instructions and server welcome: cutout and keyboard layout; handle renderer loss |
 | `webview-orientation` | Optional `BlockheadsWebView` orientation and `screenSize` manifest change; defaults to stock |
 | `export` | Export button, activity, launcher shortcut, strings and database reader |
 | `storage` | Optional post-splash write permission request; defaults to stock |
@@ -209,6 +209,23 @@ Both the initial page and the preview convert newlines to `<br/>` only when the 
 
 It adds `android:screenOrientation="behind"` to request the orientation of the activity underneath and adds `screenSize` to `android:configChanges`. No renderer port or native/JNI change is included; Moyai's `webview-rescue`, `webview-insets`, `more-games`, `display` and `welcome` stay unchanged. See the [source record](patches/integration/README.md).
 
+### WebView insets
+
+On Android 11 and later, Moyai measures the game window when opening Instructions or the server welcome page. It adjusts button margins, adds top padding to the initial HTML and reacts to the keyboard. The editor can still extend under a side cutout, and the preview after DONE loses the initial HTML padding.
+
+`--provider webview-insets=jarlpenguin` uses the [page's own window](patches/jarlpenguin/webview-insets/PageInsets.java) on Android 11+ and keeps stock layout on older releases. It pads only the bottom for the live keyboard and leaves the HTML, content width and cutout areas untouched, including after DONE, so text can scroll behind a camera. Only top-corner buttons overlapping a cutout shift inward toward the center; on a narrow window where the two sides would collide or clip, the whole button row moves down below the cutout so the editor still starts beneath every button.
+
+These choices are independent. Omit a switch to restore its preset default. `--disable` selects stock.
+
+| Switch | `split` / `candidate` default | Opt-in / rollback |
+|---|---|---|
+| `webview-insets` | `moyai` | `--provider webview-insets=jarlpenguin` or `--disable webview-insets` |
+| `webview-orientation` | `stock` | `--provider webview-orientation=jarlpenguin` or `--disable webview-orientation` |
+| `webview-rescue` | `moyai` | `--disable webview-rescue` |
+| `welcome` | `moyai` | `--provider welcome=jarlpenguin` or `--disable welcome` |
+
+Set `WEBVIEW_TEST_CLASSPATH` to a JUnit 4 / Robolectric API 35 classpath (as for `CAMERA_TEST_CLASSPATH`) to include `PageInsetsTest` in test discovery. On Android, rotate both ways, resize the window, show and hide the keyboard, and check the preview after DONE. Repeat with stock layout on an older release.
+
 ### Test the Back replacement and rollback
 
 Use the same folder for these three builds to exercise cache invalidation. Keep the output APKs separate. `--x86` includes ARMv7, ARM64 and x86-64; use the same flags for all three.
@@ -232,7 +249,9 @@ The checker compares uncompressed entries and compression methods outside signat
 4. Build one ARMv7 library per native provider. Declare `initialization` as `('constructor',)`, `('JNI_OnLoad',)` or both in execution order. Declare new native methods as `package/Class.method(parameters)return` in `jni`, using DEX descriptors. The builder scans both game and helper DEX files, rejects new duplicate classes, and checks new declarations against exported JNI symbols. New dynamic `RegisterNatives` bindings need separate support and review. Keep the single `Screen.fixes` loader; omit per-port loader hunks.
 5. Test the full, stock and replacement selections, including reuse of one build directory. Check both ABI paths and the control rollback. Keep behavior changes separate from the first working port.
 
-The reviewed shared targets are `EvolutionViewController.drawFrame` (display then join-link), `LoadWorldUI.optionsButton:` / `windowInfoChanged:` (LAN then export), `GameView.didBecomeActive` (Moyai selection then JarlPenguin music) and `GameView.didEnterBackground` (Moyai LAN then JarlPenguin music). Each wrapper calls its predecessor. `audiofix` loads between the `lan` and `drawfix` positions, so it updates its background flag before calling the earlier wrappers. Other duplicate hook claims and load cycles fail. Review registration-table parsing and the chain list on every upstream sync. The report reflects declared or recognized targets; verify actual method encodings, previous calls and field access separately for each port.
+The reviewed shared native targets are `EvolutionViewController.drawFrame` (display then join-link), `LoadWorldUI.optionsButton:` / `windowInfoChanged:` (LAN then export), `GameView.didBecomeActive` (Moyai selection then JarlPenguin music) and `GameView.didEnterBackground` (Moyai LAN then JarlPenguin music). Each wrapper calls its predecessor. `audiofix` loads between the `lan` and `drawfix` positions, so it updates its background flag before calling the earlier wrappers.
+
+`webview-insets=jarlpenguin` and `welcome=jarlpenguin` edit separate parts of `BlockheadsWebView.onCreate`. The patcher checks both edits against the same smali and rejects overlaps. Other duplicate hook claims and load cycles fail. Review registration-table parsing and the chain list on every upstream sync. The report reflects declared or recognized targets; verify actual method encodings, previous calls and field access separately for each port.
 
 ## Keeping the split in sync
 

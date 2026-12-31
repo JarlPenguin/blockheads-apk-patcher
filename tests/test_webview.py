@@ -1,3 +1,5 @@
+import os
+import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -59,3 +61,32 @@ class WebViewTests(unittest.TestCase):
             self.assertEqual(b'Screen;->gone(' in files[RESCUE], rescue)
             self.assertEqual([p for p, d in files.items() if b'onRenderProcessGone' in d],
                              [RESCUE] if rescue else [])
+
+    def test_insets_checked_smali(self):
+        for preset in ('split', 'candidate'):
+            self.assertEqual(providers.resolve(preset).providers['webview-insets'], 'moyai')
+        plan = providers.resolve(overrides=['webview-insets=jarlpenguin'])
+        module, = plan.modules
+        self.assertFalse(module.library or module.jni or 'webview-insets' in plan.enabled)
+        self.assertEqual([p.name for p in module.java], ['PageInsets.java'])
+        target = self.root / (providers.WEBVIEW + '.smali')
+        target.parent.mkdir(parents=True)
+        anchor = (b'    invoke-virtual {p0, v0}, Lcom/noodlecake/noodlewebview/BlockheadsWebView;'
+                  b'->setContentView(Landroid/view/View;)V\n\n')
+        target.write_bytes(anchor + b'    .line 198\n')
+        edits.apply(self.root, plan.modules)
+        self.assertEqual(target.read_bytes(), anchor +
+                         b'    invoke-static {p0, v0}, Lpatches/webview/PageInsets;'
+                         b'->install(Landroid/app/Activity;Landroid/view/View;)V\n\n    .line 198\n')
+        with self.assertRaisesRegex(ValueError, 'missing or ambiguous'):
+            edits.apply(self.root, plan.modules)
+
+    @unittest.skipUnless(os.getenv('WEBVIEW_TEST_CLASSPATH'), 'optional Robolectric API 35 test')
+    def test_page_insets_layout(self):
+        test = Path(__file__).with_name('webview') / 'PageInsetsTest.java'
+        cp = os.environ['WEBVIEW_TEST_CLASSPATH']
+        with tempfile.TemporaryDirectory() as out:
+            subprocess.run(['javac', '-proc:none', '-cp', cp, '-d', out,
+                            providers.WEBVIEW_INSETS / 'PageInsets.java', test], check=True)
+            subprocess.run(['java', '-cp', os.pathsep.join((out, cp)), 'org.junit.runner.JUnitCore',
+                            'patches.webview.PageInsetsTest'], check=True, timeout=120)

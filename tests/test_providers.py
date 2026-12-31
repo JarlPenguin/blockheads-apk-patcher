@@ -175,6 +175,41 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(json.loads(plan.report())['modules']['webview-orientation']['targets'],
                              ['AndroidManifest.xml'])
 
+    def test_webview_insets_interactions_and_shared_hook(self):
+        hook = 'BlockheadsWebView.onCreate(Landroid/os/Bundle;)V'
+        both = ['webview-insets=jarlpenguin', 'welcome=jarlpenguin']
+        for preset, orient, welcome, rescue in itertools.product(
+                ('split', 'candidate'), ('stock', 'jarlpenguin'),
+                ('moyai', 'stock', 'jarlpenguin'), (False, True)):
+            disabled = [] if rescue else ['webview-rescue']
+            base_opts = [f'webview-orientation={orient}', f'welcome={welcome}']
+            base = providers.resolve(preset, disable=disabled, overrides=base_opts)
+            opts = [*base_opts, both[0]]
+            plan = providers.resolve(preset, disable=disabled, overrides=opts)
+            self.assertEqual(plan, providers.resolve(preset, disable=disabled, overrides=opts[::-1]))
+            self.assertEqual(plan.enabled, base.enabled - {'webview-insets'})
+            self.assertEqual(plan.libraries, base.libraries)
+            self.assertEqual(plan.providers, {**base.providers, 'webview-insets': 'jarlpenguin'})
+            self.assertEqual(plan.hooks[hook], both if welcome == 'jarlpenguin' else both[:1])
+            if preset == 'split' and orient == 'jarlpenguin' and welcome == 'jarlpenguin':
+                patch_bytes = profile.prepare(self.root, plan.enabled, plan.libraries)[0].read_bytes()
+                self.assertNotIn(b'Screen;->page(', patch_bytes)
+                self.assertEqual(b'Screen;->gone(' in patch_bytes, rescue)
+        plan = providers.resolve(overrides=both)
+        for change in (e for m in plan.modules for e in m.edits):
+            path = self.root / change.target
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open('ab') as f:
+                f.write(change.before.read_bytes())
+        edits.apply(self.root, plan.modules)
+        self.assertIn(b'PageInsets;->install(', (self.root / (providers.WEBVIEW + '.smali')).read_bytes())
+        extra = replace(FIXTURE, hooks=(hook,))
+        entries = tuple(extra if p == FIXTURE else p for p in providers.PROVIDERS)
+        with patch.object(providers, 'PROVIDERS', entries):
+            for opts in ([BACK, both[0]], [BACK, both[1]], [BACK, *both]):
+                with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                    providers.resolve(overrides=opts)
+
     def test_chains_survive_independent_omissions(self):
         features = ('display', 'join-link', 'lan', 'export', 'drawfix')
         for switches in itertools.product((False, True), repeat=len(features)):

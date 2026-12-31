@@ -1,0 +1,5 @@
+    invoke-virtual {p0, v0}, Lcom/noodlecake/noodlewebview/BlockheadsWebView;->setContentView(Landroid/view/View;)V
+
+    invoke-static {p0, v0}, Lpatches/webview/PageInsets;->install(Landroid/app/Activity;Landroid/view/View;)V
+
+    .line 198

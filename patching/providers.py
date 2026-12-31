@@ -55,6 +55,7 @@ STORAGE = profile.PATCHES / 'jarlpenguin/storage'
 STARTUP_GL = profile.PATCHES / 'jarlpenguin/startup-gl'
 WELCOME = profile.PATCHES / 'jarlpenguin/welcome'
 WEBVIEW = 'smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView'
+WEBVIEW_INSETS = profile.PATCHES / 'jarlpenguin/webview-insets'
 WEBVIEW_ORIENTATION = profile.PATCHES / 'jarlpenguin/webview-orientation'
 PROVIDERS = (
     Provider('camera-save', 'jarlpenguin',
@@ -133,6 +134,12 @@ PROVIDERS = (
                       for part in ('field', 'startup', 'request', 'grant', 'deny'))),
              hooks=('Lifecycle$1.run()V', 'VerdeActivity.onCreate(Landroid/os/Bundle;)V',
                     'VerdeActivity.onRequestPermissionsResult(I[Ljava/lang/String;[I)V')),
+    Provider('webview-insets', 'jarlpenguin',
+             java=(WEBVIEW_INSETS / 'PageInsets.java',),
+             edits=(Edit(WEBVIEW + '.smali',
+                         WEBVIEW_INSETS / 'page.before.txt',
+                         WEBVIEW_INSETS / 'page.after.txt'),),
+             hooks=('BlockheadsWebView.onCreate(Landroid/os/Bundle;)V',)),
     Provider('webview-orientation', 'jarlpenguin',
              edits=(Edit('AndroidManifest.xml',
                          WEBVIEW_ORIENTATION / 'activity.before.txt',
@@ -162,14 +169,16 @@ PROVIDERS = (
 STOCK = {'paused-audio', 'audio-wait', 'run-loop'}
 KEEP = {'server-directory', 'more-games', 'tls', 'world-credit', 'fonts', 'export', 'drawfix'}
 
-# The only reviewed shared hooks, in installation order. Each wrapper saves
-# and calls its predecessor. New chains require an explicit source review.
+# Native wrappers save and call their predecessor in installation order.
+# The two onCreate edits touch separate smali instructions, checked by edits.apply.
+# New chains require an explicit source review.
 CHAINS = {
     'EvolutionViewController.drawFrame': ['display=moyai', 'join-link=moyai'],
     'LoadWorldUI.optionsButton:': ['lan=moyai', 'export=moyai'],
     'LoadWorldUI.windowInfoChanged:': ['lan=moyai', 'export=moyai'],
     'GameView.didBecomeActive': ['selection=moyai', 'music=jarlpenguin'],
     'GameView.didEnterBackground': ['lan=moyai', 'music=jarlpenguin'],
+    'BlockheadsWebView.onCreate(Landroid/os/Bundle;)V': ['webview-insets=jarlpenguin', 'welcome=jarlpenguin'],
 }
 
 
