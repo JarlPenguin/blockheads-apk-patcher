@@ -1,5 +1,6 @@
-import hashlib
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,16 +13,13 @@ RENDER = 'PaintMixUI.render:translation:pinchScale:'
 SET_WB = 'PaintMixUI.setWorkbench:blockhead:craftableItemObject:'
 UPDATE_MIX = 'PaintMixUI.updateMix'
 SOURCE = profile.PATCHES / 'jarlpenguin/paint/paintmixfix.c'
-SOURCE_SHA256 = '906ea2ec3f6e9c1b675c7d3c7907d09ef8f5cc6bc5ca8cd954abe67a057b762b'
 
 
 class PaintTests(unittest.TestCase):
-    def test_source_identity_and_selector_claims(self):
+    def test_loader_and_selector_claims(self):
         module, = providers.resolve(overrides=[PORT]).modules
         self.assertEqual(module.sources, (SOURCE,))
-        raw = SOURCE.read_bytes()
-        self.assertEqual(hashlib.sha256(raw).hexdigest(), SOURCE_SHA256)
-        text = raw.decode('utf-8')
+        text = SOURCE.read_text(encoding='utf-8')
         self.assertEqual(module.library, 'paintmixfix')
         self.assertEqual(module.ldlibs, ('-llog', '-ldl'))
         self.assertEqual(module.initialization, ('constructor',))
@@ -85,3 +83,66 @@ class PaintTests(unittest.TestCase):
             self.assertNotIn('fixes.c', [p.name for p in sources])
             screen = next(p for p in java if p.name == 'Screen.java').read_bytes()
             self.assertIn(b'"display", "paintmixfix", "lan"', screen)
+
+    @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
+    def test_heal_file_texture(self):
+        source = SOURCE.read_text(encoding='utf-8')
+        start = source.index('static int heal_file_texture')
+        end = source.index('static void heal_paintmix', start)
+        prefix = r'''
+#include <assert.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+typedef void *id, *Class;
+typedef const char *SEL;
+typedef struct { uint32_t name; id path; int refs, dont_delete; } Texture;
+static uint32_t TEX_NAME = offsetof(Texture, name), TEX_BASEPATH = offsetof(Texture, path), next_name;
+static int cls_tag, allocs, inits, dont_deletes, releases, fail_init;
+static id last_path;
+static Texture tmp;
+static SEL selReg(const char *s) { return s; }
+static Class getClass(const char *s) { return strcmp(s, "CPTexture2D") ? NULL : &cls_tag; }
+static id MSG_id(id o, SEL s) {
+    assert(o == &cls_tag && !strcmp(s, "alloc"));
+    allocs++; tmp = (Texture){ .refs = 1 }; return &tmp;
+}
+static id MSG_id_id(id o, SEL s, id a) {
+    assert(o == &tmp && !strcmp(s, "initWithImagePath:"));
+    inits++; last_path = a;
+    if (fail_init) { tmp.refs = 0; return NULL; }
+    tmp.name = next_name; return &tmp;
+}
+static void MSG_v_c(id o, SEL s, char c) {
+    assert(o == &tmp && !strcmp(s, "setDontDeleteTextureOnRelease:") && c == 1);
+    dont_deletes++; tmp.dont_delete = c;
+}
+static void MSG_v(id o, SEL s) {
+    assert(o == &tmp && !strcmp(s, "release") && tmp.refs == 1 && (!tmp.name || tmp.dont_delete));
+    tmp.refs = 0; releases++;
+}
+static void LOGV(const char *fmt, ...) { (void)fmt; }
+'''
+        suffix = r'''
+int main(void) {
+    const char *bg = "paintMixBackground.png";
+    Texture tex = {0};
+    assert(!heal_file_texture(&tex, "nopath") && !allocs);
+    tex.path = (id)bg; fail_init = 1;
+    assert(!heal_file_texture(&tex, "fail") && !tex.name && !tmp.refs && !dont_deletes && !releases);
+    fail_init = 0;
+    assert(!heal_file_texture(&tex, "zero") && !tex.name && !tmp.refs && !dont_deletes && releases == 1);
+    allocs = inits = dont_deletes = releases = 0; next_name = 42;
+    assert(heal_file_texture(&tex, "bg") == 1 && tex.name == 42 && last_path == bg);
+    assert(allocs == 1 && inits == 1 && dont_deletes == 1 && releases == 1 && !tmp.refs);
+    allocs = inits = dont_deletes = releases = 0; next_name = 99;
+    assert(!heal_file_texture(&tex, "bg") && tex.name == 42 && !allocs && !inits && !releases);
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / 'paint_test'
+            subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
+                            '-x', 'c', '-', '-o', str(exe)],
+                           input=prefix + source[start:end] + suffix, text=True, check=True)
+            subprocess.run([exe], cwd=tmp, check=True, timeout=5)

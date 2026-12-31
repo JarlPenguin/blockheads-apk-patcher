@@ -4,7 +4,7 @@ The baseline is Moyai's 1.7.6 patcher at `e7ec883`. The default `split` profile 
 
 ## Offline checks
 
-Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste, email rewrite, music recovery and world selection hook tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the JVM tests exercise the welcome helpers with a simulated server echo and the storage request with simulated Android callbacks.
+Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste, email rewrite, music recovery, paint mixer and world selection hook tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the JVM tests exercise the welcome helpers with a simulated server echo and the storage request with simulated Android callbacks.
 
 ```sh
 python build_split.py --list-patches
@@ -112,7 +112,9 @@ Compare the default, the launch-only override and then both overrides during mul
 
 `split` and `candidate` default to `paint=moyai`. When the mixer updates without a current OpenGL context, Moyai schedules one more `updateMix` at the next draw. That can restore the photo previews. It leaves the background and arrow alone. Use `--disable paint` for stock behavior.
 
-`--provider paint=jarlpenguin` selects [JarlPenguin's mixer hooks](patches/jarlpenguin/paint/paintmixfix.c) independently of `startup-gl` and `gl-wait`. The hooks check for a current context after item selection and before drawing. They reload the background and arrow via the game's texture-pack switch and rebuild invalid photo previews, waiting 500 ms after a failed preview repair. A new item resets the shared retry state. In 1.7.6 the background and arrow have no HD copies. With HD enabled, the texture-pack switch can skip both files and repeat the lookup every frame.
+`--provider paint=jarlpenguin` selects [JarlPenguin's mixer hooks](patches/jarlpenguin/paint/paintmixfix.c) independently of `startup-gl` and `gl-wait`. The hooks check for a current context after item selection and before drawing. In 1.7.6 the background and arrow have no HD copies. The fork reloads them through the game's normal image loader and keeps the same cache entries and HD setting.
+
+The hooks rebuild invalid photo previews, waiting 500 ms after a failed preview repair. A new item resets the shared retry state.
 
 Test the first photo in a world, a second photo, cancellation and changing pigments with HD on and off. Compare the panel background, arrow, source and mixed previews. The painting on the easel in the world uses a different texture. This option leaves it alone.
 
