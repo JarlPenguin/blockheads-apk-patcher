@@ -32,7 +32,7 @@
  * Modified 2026-12-31 for 1.7.6: reload from basePath. Neither of the
  * two files has an HD copy, so switching texture packs can skip both.
  * Modified 2026-12-31: track file and easel preview retry deadlines per
- * panel via an associated NSMutableData buffer (fixed 500 ms backoff).
+ * panel via an associated NSMutableData buffer (100, 200, 400, 500 ms backoff).
  *
  * This is a workaround: the textures are still created in a contextless
  * window, they are repaired afterwards. Preventing the construction would
@@ -57,6 +57,7 @@
 #include <dlfcn.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <android/log.h>
 #include <time.h>   /* clock_gettime, for the healing backoff timer */
 
@@ -122,7 +123,6 @@ static const char *(*getTypeEnc)(Method);
 #define MSG_c_id(o,s,a)  (((char         (*)(id,SEL,id))g_msgSend)((o),(s),(a)))
 #define MSG_v_c(o,s,a)   (((void         (*)(id,SEL,char))g_msgSend)((o),(s),(a)))
 
-/* Freestanding: avoids pulling <string.h> in for one comparison. */
 static int strEq(const char *a, const char *b) {
     if (!a || !b) return 0;
     while (*a && *a == *b) { a++; b++; }
@@ -300,43 +300,50 @@ static int64_t now_ms(void)
     return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
-#define RETRY_DELAY_MS         500
+#define RETRY_MIN_MS           100u
+#define RETRY_MAX_MS           500u
 #define ASSOC_RETAIN_NONATOMIC 1
 #define WORKBENCH_EASEL        24
+
+typedef struct { int64_t due; unsigned delay; } Retry;
+typedef struct { Retry files, preview; } RetryState;
 
 /* Private address used as the ObjC associated-object key per panel. */
 static char g_retryKey;
 
-static int64_t *retry_deadlines(id self, int create)
+static int retry_due(const Retry *r)
+{
+    return !r->due || now_ms() >= r->due;
+}
+
+static void retry_fail(Retry *r)
+{
+    unsigned delay = r->delay ? r->delay * 2 : RETRY_MIN_MS;
+    if (delay > RETRY_MAX_MS) delay = RETRY_MAX_MS;
+    r->delay = delay;
+    r->due = now_ms() + delay;
+}
+
+/* The game main queue owns both hooks. The panel retains just the timers;
+   the runtime releases them on disposal, even if a retry is still pending. */
+static void save_retry_state(id self, const RetryState *state)
 {
     id data = getAssoc(self, &g_retryKey);
-    if (!data) {
-        if (!create) return 0;
-        Class dataCls = getClass("NSMutableData");
-        if (!dataCls) return 0;
-        data = MSG_id_sz(dataCls, selReg("dataWithLength:"), sizeof(int64_t) * 2);
-        if (!data) return 0;
-        int64_t *buf = (int64_t *)MSG_p(data, selReg("mutableBytes"));
-        if (!buf) return 0;
-        buf[0] = 0;
-        buf[1] = 0;
-        setAssoc(self, &g_retryKey, data, ASSOC_RETAIN_NONATOMIC);
-        return buf;
+    if (!state->files.due && !state->preview.due) {
+        if (data) setAssoc(self, &g_retryKey, 0, ASSOC_RETAIN_NONATOMIC);
+        return;
     }
-    return (int64_t *)MSG_p(data, selReg("mutableBytes"));
-}
-
-static int retry_due(int64_t *state, int idx, int64_t *now, int *have_now)
-{
-    if (!state || state[idx] == 0) return 1;
-    if (!*have_now) { *now = now_ms(); *have_now = 1; }
-    return *now >= state[idx];
-}
-
-static void record_failure(id self, int64_t **state, int idx)
-{
-    if (!*state) *state = retry_deadlines(self, 1);
-    if (*state) (*state)[idx] = now_ms() + RETRY_DELAY_MS;
+    int created = !data;
+    if (!data) {
+        Class dataCls = getClass("NSMutableData");
+        if (!dataCls) return;
+        data = MSG_id_sz(dataCls, selReg("dataWithLength:"), sizeof(*state));
+        if (!data) return;
+    }
+    void *bytes = MSG_p(data, selReg("mutableBytes"));
+    if (!bytes) return;
+    memcpy(bytes, state, sizeof(*state));
+    if (created) setAssoc(self, &g_retryKey, data, ASSOC_RETAIN_NONATOMIC);
 }
 
 /* nil counts as healthy - nothing to repair */
@@ -385,24 +392,26 @@ static void heal_paintmix(id self, const char *where)
         return;
     }
 
-    int64_t *state = retry_deadlines(self, 0);
-    int64_t  now = 0;
-    int      have_now = 0;
-    int      did_files = 0;
-    int      did_mix = 0;
+    RetryState state = {0};
+    id data = getAssoc(self, &g_retryKey);
+    if (data) {
+        const void *bytes = MSG_p(data, selReg("mutableBytes"));
+        if (bytes) memcpy(&state, bytes, sizeof(state));
+    }
+    RetryState prev = state;
 
     id bg = *(id *)((char *)self + IV_BG);
     id arrow = *(id *)((char *)self + IV_ARROW);
     if (tex_name(bg) != 0 && tex_name(arrow) != 0) {
-        if (state) state[0] = 0;
-    } else if (retry_due(state, 0, &now, &have_now)) {
-        int fixed = heal_file_texture(bg, "background") |
-                    heal_file_texture(arrow, "arrow");
+        state.files = (Retry){0};
+    } else if (retry_due(&state.files)) {
+        heal_file_texture(bg, "background");
+        heal_file_texture(arrow, "arrow");
         if (tex_name(bg) != 0 && tex_name(arrow) != 0) {
-            if (state) state[0] = 0;
-            did_files = fixed;
+            state.files = (Retry){0};
+            LOGI("repaired PaintMixUI file textures (%s)", where);
         } else {
-            record_failure(self, &state, 0);
+            retry_fail(&state.files);
         }
     }
 
@@ -412,38 +421,27 @@ static void heal_paintmix(id self, const char *where)
          tex_name(raw), tex_name(out));
 
     if (tex_name(raw) != 0 && tex_name(out) != 0) {
-        if (state) state[1] = 0;
-    } else {
+        state.preview = (Retry){0};
+    } else if (retry_due(&state.preview)) {
         id wb = MSG_id(self, selReg("workbench"));
-        if (wb && MSG_i(wb, selReg("type")) == WORKBENCH_EASEL &&
-            retry_due(state, 1, &now, &have_now)) {
-            /* updateMix rebuilds both painting textures from
-               incomingCraftableItemObject. Unconditional, no early out, but it
-               decodes and re-encodes a PNG - throttle on failure. */
+        if (wb && MSG_i(wb, selReg("type")) == WORKBENCH_EASEL) {
+            /* updateMix replaces both texture objects and re-encodes a PNG. */
             MSG_v(self, selReg("updateMix"));
 
             id r2 = *(id *)((char *)self + IV_RAW);
             id o2 = *(id *)((char *)self + IV_OUT);
-            int ok = (tex_name(r2) != 0 && tex_name(o2) != 0);
-            if (ok) {
-                if (state) state[1] = 0;
-                did_mix = 1;
+            if (tex_name(r2) != 0 && tex_name(o2) != 0) {
+                state.preview = (Retry){0};
+                if (r2 && o2) LOGI("repaired PaintMixUI previews (%s)", where);
             } else {
-                record_failure(self, &state, 1);
+                retry_fail(&state.preview);
             }
-            LOGV("updateMix at %s -> raw=%u out=%u ok=%d",
-                 where, tex_name(r2), tex_name(o2), ok);
         }
     }
 
-    if (state && state[0] == 0 && state[1] == 0)
-        setAssoc(self, &g_retryKey, 0, ASSOC_RETAIN_NONATOMIC);
-
-    if (did_files || did_mix)
-        LOGI("repaired PaintMixUI %s textures (%s)",
-             did_files && did_mix ? "file and preview" :
-             did_files ? "file" : "preview",
-             where);
+    /* A failure advances the deadline; recovery clears it. */
+    if (state.files.due != prev.files.due || state.preview.due != prev.preview.due)
+        save_retry_state(self, &state);
 }
 
 static void my_render(id self, SEL _cmd, float dt, int tx, int ty, float sc)
@@ -469,12 +467,8 @@ static int install(void) {
     cls = getClass("PaintMixUI");
     if (!cls) { LOGE("PaintMixUI not present - load point too early"); return 0; }
 
-    /* 2 - heal_file_texture and heal_paintmix call through objc_msgSend
-       and associated-object APIs */
-    if (!g_msgSend || !getAssoc || !setAssoc) {
-        LOGE("objc_msgSend or associated-object symbols missing");
-        return 0;
-    }
+    /* 2 - heal_file_texture and heal_paintmix call through objc_msgSend */
+    if (!g_msgSend) { LOGE("objc_msgSend missing"); return 0; }
 
     /* 3 */
     mRender = getInstMethod(cls, selReg("render:translation:pinchScale:"));

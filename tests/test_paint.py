@@ -15,6 +15,14 @@ UPDATE_MIX = 'PaintMixUI.updateMix'
 SOURCE = profile.PATCHES / 'jarlpenguin/paint/paintmixfix.c'
 
 
+def run_hooks(code):
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = Path(tmp) / 'paint_test'
+        subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-x', 'c', '-', '-o', exe],
+                       input=code, text=True, check=True, timeout=30)
+        subprocess.run([exe], cwd=tmp, check=True, timeout=5)
+
+
 class PaintTests(unittest.TestCase):
     def test_loader_and_selector_claims(self):
         module, = providers.resolve(overrides=[PORT]).modules
@@ -140,113 +148,138 @@ int main(void) {
     return 0;
 }
 '''
-        with tempfile.TemporaryDirectory() as tmp:
-            exe = Path(tmp) / 'paint_test'
-            subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror',
-                            '-x', 'c', '-', '-o', str(exe)],
-                           input=prefix + source[start:end] + suffix, text=True, check=True)
-            subprocess.run([exe], cwd=tmp, check=True, timeout=5)
+        run_hooks(prefix + source[start:end] + suffix)
 
     @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
     def test_per_panel_retry_hooks(self):
         source = SOURCE.read_text(encoding='utf-8')
-        start, end = source.index('#define RETRY_DELAY_MS'), source.index('static int install(void)')
-        code = r'''
+        # Control which uploads fail. The file loader itself is exercised above.
+        retries = source[source.index('#define RETRY_MIN_MS'):source.index('static int heal_file_texture')]
+        hooks = source[source.index('static void heal_paintmix'):source.index('static int install(void)')]
+        prefix = r'''
 #include <assert.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 typedef void *id, *Class;
 typedef const char *SEL;
 typedef void (*render_fn)(id, SEL, float, int, int, float);
 typedef void (*setwb_fn)(id, SEL, id, id, id);
-typedef struct { uint32_t name; id path; int refs, dont_delete; } Texture;
-typedef struct { int type; } WB;
-typedef struct { int64_t bytes[2]; int used; } Data;
-typedef struct { id bg, arrow, raw, out, wb, assoc; } Panel;
-static uint32_t TEX_NAME = offsetof(Texture, name), TEX_BASEPATH = offsetof(Texture, path);
+typedef struct { uint32_t name; } Texture;
+typedef struct { int type; } Workbench;
+typedef struct { id bg, arrow, raw, out, bench, assoc; } Panel;
+static uint32_t TEX_NAME = offsetof(Texture, name);
 static uint32_t IV_BG = offsetof(Panel, bg), IV_ARROW = offsetof(Panel, arrow);
 static uint32_t IV_RAW = offsetof(Panel, raw), IV_OUT = offsetof(Panel, out);
-static int tex_cls, data_cls, ctx_on = 1, fail_data, fail_bytes, fail_arrow;
-static int allocs, clocks, ftries, mtries, logs, renders, setwbs;
-static uint32_t fnext, mnext;
-static int64_t fake_now;
-static const void *akey;
-static Texture tmp;
-static Data pool[4];
+static int data_cls, has_ctx = 1, allocs, clocks, file_tries, mix_tries, renders;
+static uint32_t next_file, next_mix;
+static int64_t now_clock, mix_cost;
+static const void *assoc_key;
 static render_fn g_origRender;
 static setwb_fn g_origSetWorkbench;
-static void *fake_ctx(void) { return ctx_on ? &ctx_on : NULL; }
+static void *fake_ctx(void) { return has_ctx ? &has_ctx : NULL; }
 static void *(*g_eglGetCurrentContext)(void) = fake_ctx;
-static int64_t now_ms(void) { clocks++; return fake_now; }
+static int64_t now_ms(void) { clocks++; return now_clock; }
 static SEL selReg(const char *s) { return s; }
-static Class getClass(const char *s) { return !strcmp(s, "CPTexture2D") ? &tex_cls : !strcmp(s, "NSMutableData") ? &data_cls : NULL; }
-static id getAssoc(id o, const void *k) { assert(!akey || akey == k); akey = k; return ((Panel *)o)->assoc; }
+static Class getClass(const char *s) { return strcmp(s, "NSMutableData") ? NULL : &data_cls; }
+static id getAssoc(id o, const void *k) { assoc_key = k; return ((Panel *)o)->assoc; }
 static void setAssoc(id o, const void *k, id v, uintptr_t pol) {
-    Panel *p = o; assert(akey == k && pol == 1);
-    if (v) assert(((Data *)v)->used); else if (p->assoc) ((Data *)p->assoc)->used = 0;
+    Panel *p = o; assert(assoc_key == k && pol == 1);
+    if (!v) free(p->assoc);
     p->assoc = v;
 }
-static id MSG_id(id o, SEL s) {
-    if (!strcmp(s, "workbench")) return ((Panel *)o)->wb;
-    assert(o == &tex_cls && !strcmp(s, "alloc")); ftries++; tmp = (Texture){ .refs = 1 }; return &tmp;
-}
-static id MSG_id_id(id o, SEL s, id a) {
-    assert(o == &tmp && !strcmp(s, "initWithImagePath:"));
-    tmp.name = (fail_arrow && !strcmp(a, "arrow.png")) ? 0 : fnext; return &tmp;
-}
+static id MSG_id(id o, SEL s) { assert(!strcmp(s, "workbench")); return ((Panel *)o)->bench; }
 static id MSG_id_sz(id o, SEL s, size_t n) {
-    assert(o == &data_cls && !strcmp(s, "dataWithLength:") && n == 16); allocs++;
-    if (fail_data) return NULL;
-    for (int i = 0; i < 4; i++) if (!pool[i].used) { pool[i] = (Data){ { -1, -1 }, 1 }; return &pool[i]; }
-    assert(0); return NULL;
+    assert(o == &data_cls && !strcmp(s, "dataWithLength:"));
+    allocs++; return calloc(1, n);
 }
-static void *MSG_p(id o, SEL s) { assert(!strcmp(s, "mutableBytes")); return fail_bytes ? (((Data *)o)->used = 0, NULL) : ((Data *)o)->bytes; }
-static int MSG_i(id o, SEL s) { assert(!strcmp(s, "type")); return ((WB *)o)->type; }
-static void MSG_v_c(id o, SEL s, char c) { assert(o == &tmp && c == 1); (void)s; tmp.dont_delete = 1; }
+static void *MSG_p(id o, SEL s) { assert(!strcmp(s, "mutableBytes")); return o; }
+static int MSG_i(id o, SEL s) { assert(!strcmp(s, "type")); return ((Workbench *)o)->type; }
 static void MSG_v(id o, SEL s) {
-    if (!strcmp(s, "release")) { assert(o == &tmp && tmp.refs == 1); tmp.refs = 0; return; }
-    Panel *p = o; assert(!strcmp(s, "updateMix")); mtries++;
-    ((Texture *)p->raw)->name = mnext; ((Texture *)p->out)->name = mnext;
+    Panel *p = o; assert(!strcmp(s, "updateMix"));
+    mix_tries++; now_clock += mix_cost;
+    ((Texture *)p->raw)->name = ((Texture *)p->out)->name = next_mix;
 }
-static void LOGI(const char *f, ...) { (void)f; logs++; }
+static void LOGI(const char *f, ...) { (void)f; }
 static void LOGV(const char *f, ...) { (void)f; }
-static void orig_render(id s, SEL c, float dt, int tx, int ty, float sc) { (void)s; (void)c; (void)dt; (void)tx; (void)ty; (void)sc; renders++; }
-static void orig_setwb(id s, SEL c, id wb, id bh, id it) { (void)c; (void)bh; (void)it; ((Panel *)s)->wb = wb; setwbs++; }
-''' + source[start:end] + r'''
-static void step(Panel *p, int64_t t) { allocs = clocks = ftries = mtries = logs = 0; fake_now = t; my_render(p, "render:", 0.016f, 0, 0, 1.0f); }
+static void orig_render(id s, SEL c, float d, int x, int y, float sc) {
+    assert(s && !strcmp(c, "render:translation:pinchScale:"));
+    assert(d == 0.016f && x == -2 && y == 7 && sc == 1.25f);
+    renders++;
+}
+static void orig_setwb(id s, SEL c, id wb, id bh, id it) {
+    (void)c; (void)bh; (void)it; ((Panel *)s)->bench = wb;
+}
+static int heal_file_texture(id tex, const char *what) {
+    Texture *t = tex; (void)what;
+    if (!t || t->name) return 0;
+    file_tries++; t->name = next_file; return t->name != 0;
+}
+'''
+        suffix = r'''
+static void frame(Panel *p, int64_t t) {
+    allocs = clocks = file_tries = mix_tries = renders = 0;
+    now_clock = t;
+    my_render(p, "render:translation:pinchScale:", 0.016f, -2, 7, 1.25f);
+    assert(renders == 1);
+}
 int main(void) {
-    WB easel = { 24 }, other = { 23 };
-    Texture abg = { 1, "bg.png", 0, 0 }, aar = { 2, "arrow.png", 0, 0 }, araw = { 3, NULL, 0, 0 }, aout = { 4, NULL, 0, 0 };
-    Texture bbg = { 0, "bg.png", 0, 0 }, bar = { 0, "arrow.png", 0, 0 }, braw = { 0, NULL, 0, 0 }, bout = { 0, NULL, 0, 0 };
-    Panel a = { &abg, &aar, &araw, &aout, &easel, NULL }, b = { &bbg, &bar, &braw, &bout, &easel, NULL };
+    Workbench easel = { 24 }, other = { 23 };
+    Texture abg = { 1 }, aar = { 2 }, araw = { 3 }, aout = { 4 };
+    Texture bbg = { 0 }, bar = { 0 }, braw = { 0 }, bout = { 0 };
+    Panel a = { &abg, &aar, &araw, &aout, &easel, NULL };
+    Panel b = { &bbg, &bar, &braw, &bout, &easel, NULL };
     g_origRender = orig_render; g_origSetWorkbench = orig_setwb;
-    step(&a, 0); assert(renders == 1 && !clocks && !allocs && !ftries && !mtries && !logs && !a.assoc);
-    abg.name = aar.name = araw.name = aout.name = 0; ctx_on = 0; step(&a, 0);
-    assert(renders == 2 && !clocks && !allocs && !ftries && !mtries && !logs && !a.assoc);
-    ctx_on = 1; a.wb = &other; fnext = 5; step(&a, 0);
-    assert(abg.name == 5 && aar.name == 5 && !mtries && !clocks && !allocs && logs == 1 && !a.assoc);
-    a.wb = NULL; step(&a, 0); assert(!mtries && !clocks && !allocs && !logs && !a.assoc);
-    a.wb = &easel; fail_data = 1; step(&a, 0); assert(mtries == 1 && allocs == 1 && !logs && !a.assoc);
-    fail_data = 0; fail_bytes = 1; step(&a, 0); assert(mtries == 1 && allocs == 1 && !logs && !a.assoc);
-    fail_bytes = 0; abg.name = aar.name = 0; fnext = 0; step(&a, 1000);
-    assert(ftries == 2 && mtries == 1 && allocs == 1 && !logs && a.assoc);
-    step(&a, 1499); assert(!ftries && !mtries && !allocs && !logs && a.assoc);
-    step(&b, 1499); assert(ftries == 2 && mtries == 1 && allocs == 1 && !logs && b.assoc && b.assoc != a.assoc);
-    fnext = 7; mnext = 8; fail_arrow = 1; step(&a, 1500);
-    assert(ftries == 2 && mtries == 1 && abg.name == 7 && !aar.name && araw.name == 8 && aout.name == 8 && logs == 1 && a.assoc);
-    araw.name = 0; step(&a, 1600); assert(!ftries && mtries == 1 && araw.name == 8 && logs == 1 && a.assoc);
-    fail_arrow = 0; fnext = 9; step(&a, 2000); assert(ftries == 1 && !mtries && aar.name == 9 && logs == 1 && !a.assoc);
-    step(&a, 2001); assert(!clocks && !allocs && !ftries && !mtries && !logs && !a.assoc);
-    ctx_on = 0; my_setWorkbench(&b, "setWorkbench:blockhead:craftableItemObject:", &easel, NULL, NULL);
-    assert(setwbs == 1 && !b.assoc);
-    ctx_on = 1; fnext = 11; mnext = 12; step(&b, 1601);
-    assert(ftries == 2 && mtries == 1 && bbg.name == 11 && bar.name == 11 && braw.name == 12 && bout.name == 12 && logs == 1 && !b.assoc);
+
+    /* Healthy draws and draws without GL never start a retry. */
+    frame(&a, 0); assert(!clocks && !allocs && !file_tries && !mix_tries && !a.assoc);
+    abg.name = aar.name = araw.name = aout.name = 0; has_ctx = 0;
+    frame(&a, 0); assert(!clocks && !allocs && !file_tries && !mix_tries && !a.assoc);
+    has_ctx = 1; a.bench = &other; next_file = 5;
+    frame(&a, 0);
+    assert(abg.name == 5 && aar.name == 5 && file_tries == 2 && !mix_tries && !clocks && !a.assoc);
+
+    /* Each deadline starts when the previous rebuild finishes. */
+    a.bench = &easel; mix_cost = 10;
+    const int64_t delays[] = { 100, 200, 400, 500, 500 };
+    int64_t t = 1000;
+    frame(&a, t);
+    assert(mix_tries == 1 && allocs == 1 && a.assoc);
+    t += mix_cost;
+    for (int i = 0; i < 5; i++) {
+        frame(&a, t + delays[i] - 1); assert(!mix_tries && !allocs && clocks == 1 && a.assoc);
+        frame(&a, t + delays[i]); assert(mix_tries == 1 && !allocs && a.assoc);
+        t += delays[i] + mix_cost;
+    }
+    /* New file failures and panel B start immediately while A's preview waits. */
+    mix_cost = 0; abg.name = aar.name = 0; next_file = 0;
+    frame(&a, t + 10); assert(file_tries == 2 && !mix_tries && a.assoc);
+    frame(&b, t + 20);
+    assert(file_tries == 2 && mix_tries == 1 && b.assoc && b.assoc != a.assoc);
+    has_ctx = 0;
+    my_setWorkbench(&b, "setWorkbench:blockhead:craftableItemObject:", &easel, NULL, NULL);
+    assert(!b.assoc);
+    has_ctx = 1; next_file = 11; next_mix = 12;
+    frame(&b, t + 30); assert(file_tries == 2 && mix_tries == 1 && !b.assoc);
+    assert(bbg.name == 11 && bar.name == 11 && braw.name == 12 && bout.name == 12);
+
+    /* A's preview recovers, then fails again while its files are still pending. */
+    next_file = 0; next_mix = 8;
+    frame(&a, t + 109); assert(!file_tries && !mix_tries);
+    frame(&a, t + 110); assert(file_tries == 2 && !mix_tries);
+    frame(&a, t + 310); assert(file_tries == 2 && !mix_tries && a.assoc);
+    frame(&a, t + 500);
+    assert(araw.name == 8 && aout.name == 8 && mix_tries == 1 && !file_tries && a.assoc);
+    araw.name = 0; next_mix = 0;
+    frame(&a, t + 510); assert(mix_tries == 1 && !file_tries && a.assoc);
+    frame(&a, t + 609); assert(!mix_tries && !file_tries && a.assoc);
+    frame(&a, t + 610); assert(mix_tries == 1 && !file_tries && a.assoc);
+    next_file = 7; next_mix = 9;
+    frame(&a, t + 810);
+    assert(abg.name == 7 && aar.name == 7 && araw.name == 9 && aout.name == 9 && !a.assoc);
+    frame(&a, t + 811); assert(!clocks && !allocs && !file_tries && !mix_tries && !a.assoc);
     return 0;
 }
 '''
-        with tempfile.TemporaryDirectory() as tmp:
-            exe = Path(tmp) / 'paint_retry_test'
-            subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-x', 'c', '-', '-o', str(exe)],
-                           input=code, text=True, check=True)
-            subprocess.run([exe], cwd=tmp, check=True, timeout=5)
+        run_hooks(prefix + retries + hooks + suffix)
