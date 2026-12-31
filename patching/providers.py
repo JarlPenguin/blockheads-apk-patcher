@@ -48,6 +48,7 @@ FIXTURE = profile.ROOT / 'tests/fixtures/back'
 CAMERA_PERMISSION = profile.PATCHES / 'jarlpenguin/camera-permission'
 GRANTER = 'smali_classes3/com/noodlecake/utils/NoodlePermissionGranter.smali'
 GL_WAIT = profile.PATCHES / 'jarlpenguin/gl-wait'
+JOIN_LINK = profile.PATCHES / 'jarlpenguin/join-link'
 MUSIC = profile.PATCHES / 'jarlpenguin/music'
 MUSIC_LOOP = profile.PATCHES / 'jarlpenguin/music-loop'
 SIGNS = profile.PATCHES / 'jarlpenguin/signs'
@@ -78,6 +79,13 @@ PROVIDERS = (
                               GL_WAIT / f'{part}.before.txt', GL_WAIT / f'{part}.after.txt')
                          for part in ('locals', 'deadline', 'wait')),
              hooks=('GLSurfaceView.readySurface()V',)),
+    Provider('join-link', 'jarlpenguin', library='joinlinkfix',
+             sources=(JOIN_LINK / 'joinlinkfix.c',),
+             cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
+             initialization=('constructor',), after=('fixes',), before=('lan',),
+             edits=(Edit('AndroidManifest.xml',
+                         JOIN_LINK / 'manifest.before.txt', JOIN_LINK / 'manifest.after.txt'),),
+             hooks=('VerdeHandleURI', 'GameView.delayedOpenURLIfNeeded')),
     Provider('music', 'jarlpenguin', library='audiofix',
              sources=(MUSIC / 'audiofix.c',),
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),

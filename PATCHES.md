@@ -4,7 +4,7 @@ The baseline is Moyai's 1.7.6 patcher at `e7ec883`. The default `split` profile 
 
 ## Offline checks
 
-Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste, email rewrite, music recovery, paint mixer and world selection hook tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the JVM tests exercise the welcome helpers with a simulated server echo and the storage request with simulated Android callbacks.
+Run from the repository root with Python 3.10+ and Git. The basic checks need no APK, Android SDK, JDK or Python dependencies. The sign paste, email rewrite, music recovery, paint mixer, world selection and join link hook tests also run when a host `cc` is available. With `smali`, `enjarify`, `java` and `javac` on `PATH`, the JVM tests exercise the welcome helpers with a simulated server echo and the storage request with simulated Android callbacks.
 
 ```sh
 python build_split.py --list-patches
@@ -225,6 +225,16 @@ These choices are independent. Omit a switch to restore its preset default. `--d
 | `welcome` | `moyai` | `--provider welcome=jarlpenguin` or `--disable welcome` |
 
 Set `WEBVIEW_TEST_CLASSPATH` to a JUnit 4 / Robolectric API 35 classpath (as for `CAMERA_TEST_CLASSPATH`) to include `PageInsetsTest` in test discovery. On Android, rotate both ways, resize the window, show and hide the keyboard, and check the preview after DONE. Repeat with stock layout on an older release.
+
+### Join links
+
+`split` and `candidate` default to `join-link=moyai`. Moyai keeps the first invitation until the main menu is ready and no world is open. Later links go through the game's normal handler and can wait for another activation. Use `--disable join-link` for stock behavior.
+
+`--provider join-link=jarlpenguin` selects [JarlPenguin's join fix](patches/jarlpenguin/join-link/). It registers `blockheads:` and limits HTTP and HTTPS to `theblockheads.net` paths beginning with `/join.php`. This includes longer paths such as `/join.php/extra`. Android may still open web links in a browser.
+
+The latest pending invitation replaces earlier ones. The next frame with a menu passes it to the game, allowing the game to populate saved worlds first. During loading, the game can discard a link while a world and the menu coexist. During play the menu is usually absent, so an invitation can open after leaving the world.
+
+This port preserves the game's startup callbacks. `Screen.fixes` loads the native library. Test ordinary starts, repeated links, Home and return, the selected server and saved worlds on Android before changing defaults.
 
 ### Test the Back replacement and rollback
 

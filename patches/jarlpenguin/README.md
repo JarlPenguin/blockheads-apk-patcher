@@ -11,12 +11,14 @@ for their game-derived context and provenance.
 
 The following independently testable implementations come from
 [JarlPenguin/blockheads-android-patches](https://github.com/JarlPenguin/blockheads-android-patches).
-The [email invitation fix](email/), [16 ms surface wait](gl-wait/), [music recovery](music/),
+The [email invitation fix](email/), [16 ms surface wait](gl-wait/), [join link fix](join-link/), [music recovery](music/),
 [music looping](music-loop/), [paint mixer](paint/), [world selection fix](selection/), [sign editor](signs/),
 [world-exit sound cleanup](sounds/), [startup storage request](storage/),
 [WebView orientation](webview-orientation/) and [welcome message fix](welcome/)
 are source ports under [GPL-3.0-only](LICENSE).
 See the [inventory](../integration/README.md) for changes and game-derived context.
+The [join link fix](join-link/) omits the 1.7.5 `Lifecycle.smali` cold-start hunk
+and uses `Screen.fixes` instead of the loader hunk.
 
 **Licence exception:** [GL startup](startup-gl/) follows JarlPenguin's approach
 after launch. The 100 ms launch retry comes from Moyai and retains its

@@ -54,7 +54,8 @@ class ProviderTests(unittest.TestCase):
                 providers.resolve(overrides=[BACK])
 
     def test_providers_sharing_load_anchors(self):
-        ports = {'email=jarlpenguin': 'mailinvitefix', 'paint=jarlpenguin': 'paintmixfix',
+        ports = {'email=jarlpenguin': 'mailinvitefix', 'join-link=jarlpenguin': 'joinlinkfix',
+                 'paint=jarlpenguin': 'paintmixfix',
                  'selection=jarlpenguin': 'worldselectionfix',
                  'signs=jarlpenguin': 'signfix', 'sounds=jarlpenguin': 'sfxexitfix',
                  'welcome=jarlpenguin': 'welcomefix'}
@@ -83,6 +84,32 @@ class ProviderTests(unittest.TestCase):
             plan = providers.resolve(overrides=['selection=jarlpenguin', 'music=fixture'])
             self.assertEqual(plan.hooks[active], ['music=fixture'])
             self.assertEqual(plan.hooks[reset], ['selection=jarlpenguin'])
+
+    def test_join_link_shared_interactions_and_hooks(self):
+        draw_frame = 'EvolutionViewController.drawFrame'
+        hooks = ('VerdeHandleURI', 'GameView.delayedOpenURLIfNeeded')
+        for preset, display, sel in itertools.product(
+                ('split', 'candidate'), ('moyai', 'stock'), ('moyai', 'jarlpenguin', 'stock')):
+            opts = [f'display={display}', f'selection={sel}']
+            with self.subTest(preset=preset, opts=opts):
+                base = providers.resolve(preset, overrides=opts)
+                plan = providers.resolve(preset, overrides=[*opts, 'join-link=jarlpenguin'])
+                self.assertEqual(plan, providers.resolve(preset, overrides=['join-link=jarlpenguin', *opts]))
+                self.assertEqual(plan.hooks.get(draw_frame), ['display=moyai'] if display == 'moyai' else None)
+                self.assertEqual(plan.hooks.get('MainMenuUI.selectMostRecentlyPlayedWorld'),
+                                 base.hooks.get('MainMenuUI.selectMostRecentlyPlayedWorld'))
+                for hook in hooks:
+                    self.assertEqual(plan.hooks[hook], ['join-link=jarlpenguin'])
+                if sel == 'jarlpenguin':
+                    self.assertLess(plan.libraries.index('joinlinkfix'),
+                                    plan.libraries.index('worldselectionfix'))
+
+        for hook, opts in ((hooks[0], [BACK]), *((h, [BACK, 'join-link=jarlpenguin']) for h in hooks)):
+            extra = replace(FIXTURE, hooks=(hook,))
+            entries = tuple(extra if p == FIXTURE else p for p in providers.PROVIDERS)
+            with self.subTest(hook=hook, opts=opts), patch.object(providers, 'PROVIDERS', entries):
+                with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                    providers.resolve(overrides=opts)
 
     def test_storage_preserves_upstream_features_and_native_ports(self):
         ports = [f'{name}=jarlpenguin' for name in ('email', 'paint', 'selection', 'signs', 'sounds', 'welcome')]
