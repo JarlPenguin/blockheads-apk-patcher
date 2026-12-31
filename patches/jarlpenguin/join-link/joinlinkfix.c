@@ -10,10 +10,11 @@
  * delegate happens in a separate routine that is latched by a one-shot flag
  * and runs for the first time from inside -[UIApplication run].
  *
- * At that point UIApplication has no delegate yet, so both
+ * If the delegate is not ready yet, both
  *   application:handleOpenURL:
  *   application:openURL:sourceApplication:annotation:
- * dispatches are skipped - but the routine still does:
+ * dispatches are skipped. On 1.7.6 the delegate can also be present while
+ * its controller still has no GameView to receive the URL. Either way:
  *
  *     [stashedURL release]; stashedURL = nil;
  *
@@ -32,29 +33,21 @@
  *      double-deliver.
  *
  *   2. -[GameView delayedOpenURLIfNeeded] is invoked from -[GameView render:]
- *      on every frame, with the correct GameView as self. We swizzle it: once
- *      mainMenuUI exists, we push the URL in through -[GameView
- *      handleOpenURL:] (which sets urlToOpenOnceLoaded) and then chain to the
- *      original, which consumes it on that same call.
+ *      on every frame, with the correct GameView as self. We swizzle it: if
+ *      GameView.world exists (regardless of mainMenuUI, including loading), we
+ *      consume and release any pending URL without calling -[GameView
+ *      handleOpenURL:]. Otherwise, once mainMenuUI exists, we push the URL in
+ *      through -[GameView handleOpenURL:] (which sets urlToOpenOnceLoaded).
+ *      Either way we then chain to the original.
  *
- * Only exported symbols are used - no hardcoded offsets - so this survives a
- * rebuild of libApplication.so.
- *
- * Known limitation: delivery lands on the second frame, so one frame of main
- * menu is visible on a cold boot. See the delivery comment below for why
- * moving it to the first frame breaks populateGameSaves() ordering.
+ * Local changes for 1.7.6 (2026-12-31): check the world on the next rendered
+ * frame and synchronize both sides of the pending URL exchange.
  *
  * LOAD POINT
  * ----------
  * Must be loaded after LibraryManager.loadLibraries() and before
- * VerdeActivity$3.run() calls nativeHandleUri. Adding
- *
- *     const-string vN, "joinlinkfix"
- *     invoke-static {vN}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
- *
- * immediately after the loadLibraries() call in BackgroundLibraryLoader$1.run()
- * satisfies both: that runs on MainThread, while $3.run() is posted to the UI
- * thread only once loadFinished() has been dispatched back.
+ * VerdeActivity$3.run() calls nativeHandleUri. Screen.fixes handles that
+ * ordering in this fork.
  *
  * BUILD
  * -----
@@ -273,6 +266,7 @@ static int resolve_ivar(const char *clsname, const char *ivname,
 #define ENC_DELAYED_OPEN_URL NULL
 
 static uint32_t g_ivarMainMenuUI = 0;
+static uint32_t g_ivarWorld      = 0;
 
 static SEL g_selCopy          = 0;
 static SEL g_selRelease       = 0;
@@ -284,6 +278,18 @@ static void *(*g_origVerdeHandleURI)(void *) = 0;
 static id              g_pendingURL = 0;
 static pthread_mutex_t g_lock       = PTHREAD_MUTEX_INITIALIZER;
 
+/* All g_pendingURL reads and writes go through this helper; Objective-C calls
+   stay outside g_lock. */
+static id swap_pending_url(id next) {
+    id prev;
+
+    pthread_mutex_lock(&g_lock);
+    prev = g_pendingURL;
+    g_pendingURL = next;
+    pthread_mutex_unlock(&g_lock);
+    return prev;
+}
+
 /* ---- capture ----
    Replaces the engine's VerdeHandleURI. Called from
    Java_..._nativeHandleUri on whichever thread delivered the intent (the
@@ -293,16 +299,13 @@ static pthread_mutex_t g_lock       = PTHREAD_MUTEX_INITIALIZER;
    nil keeps its latched handoff inert, so there is exactly one delivery path
    and no chance of the URL being applied twice.
 
-   The mutex guards a genuine cross-thread handoff - capture runs on the
-   delivering thread, delivery on the ObjC main thread - not a reentrancy
-   window, so an atomic or a thread-local flag would not substitute. */
+   Capture and delivery can run on different threads. The caller of
+   swap_pending_url owns the displaced copy. */
 static void *my_VerdeHandleURI(void *url) {
     id copy = url ? MSG_id((id)url, g_selCopy) : 0;
+    id prev = swap_pending_url(copy);
 
-    pthread_mutex_lock(&g_lock);
-    if (g_pendingURL) MSG_v(g_pendingURL, g_selRelease);
-    g_pendingURL = copy;
-    pthread_mutex_unlock(&g_lock);
+    if (prev) MSG_v(prev, g_selRelease);
 
     LOGI("captured url %p", copy);
     return copy;
@@ -310,38 +313,33 @@ static void *my_VerdeHandleURI(void *url) {
 
 /* ---- delivery ----
    -[GameView render:] calls this unconditionally every frame, before it does
-   anything else, so self is always the live GameView.
+   anything else, so self is always the live GameView. A world takes priority
+   even during loading, when the menu can still be present.
 
-   We wait for mainMenuUI to exist, which means delivery lands on the second
-   frame. Delivering on the first is possible - the original
-   delayedOpenURLIfNeeded will construct a MainMenuUI itself when the ivar is
-   nil - but it skips the populateGameSaves() call that render: makes just
-   before building the menu, and render: then sees a non-nil mainMenuUI and
-   never populates. Calling populateGameSaves() ourselves to compensate does
-   fill the list, but running it that early leaves the menu in a state that
-   navigates away from the Join Server screen to the world list.
+   When no world is open, wait for mainMenuUI to exist, which means delivery
+   lands on the second frame. Delivering on the first is possible - the
+   original delayedOpenURLIfNeeded will construct a MainMenuUI itself when the
+   ivar is nil - but it skips the populateGameSaves() call that render: makes
+   just before building the menu, and render: then sees a non-nil mainMenuUI
+   and never populates. Calling populateGameSaves() ourselves to compensate
+   does fill the list, but running it that early leaves the menu in a state
+   that navigates away from the Join Server screen to the world list.
 
    So: one frame of visible main menu, in exchange for the game initialising
-   in the order it was written to. */
+   in the order it was written to. The original method runs on every call. */
 static void my_delayedOpenURLIfNeeded(id self, SEL _cmd) {
-    id url = 0;
-
-    if (g_pendingURL && g_ivarMainMenuUI) {
-        id menu = *(id *)((char *)self + g_ivarMainMenuUI);
-        if (menu) {
-            pthread_mutex_lock(&g_lock);
-            url = g_pendingURL;
-            g_pendingURL = 0;
-            pthread_mutex_unlock(&g_lock);
-        }
-    }
+    id world = *(id *)((char *)self + g_ivarWorld);
+    id menu = *(id *)((char *)self + g_ivarMainMenuUI);
+    id url = (world || menu) ? swap_pending_url(0) : 0;
 
     if (url) {
-        /* sets GameView.urlToOpenOnceLoaded; the original call below
-           consumes it on this same frame */
-        MSG_c_id(self, g_selHandleOpenURL, url);
+        if (!world) {
+            /* sets GameView.urlToOpenOnceLoaded; the original call below
+               consumes it on this same frame */
+            MSG_c_id(self, g_selHandleOpenURL, url);
+            LOGI("delivered url to %p", self);
+        }
         MSG_v(url, g_selRelease);
-        LOGI("delivered url to %p", self);
     }
 
     ((void (*)(id, SEL))g_origDelayedOpen)(self, _cmd);
@@ -351,6 +349,7 @@ static int install(void) {
     Class        cls;
     Method       m;
     const char  *how;
+    const char  *howWorld;
     void       **pVerdeHandleURI;
 
     /* 1 - classes */
@@ -373,6 +372,7 @@ static int install(void) {
 
     /* 4 - ivar offsets */
     if (!resolve_ivar("GameView", "mainMenuUI", &g_ivarMainMenuUI, 0, &how)) return 0;
+    if (!resolve_ivar("GameView", "world", &g_ivarWorld, 0, &howWorld)) return 0;
 
     /* 5 - selectors, resolved before any hook goes live */
     g_selCopy          = selReg("copy");
@@ -398,8 +398,8 @@ static int install(void) {
     g_origVerdeHandleURI = (void *(*)(void *))*pVerdeHandleURI;
     *pVerdeHandleURI = (void *)my_VerdeHandleURI;
 
-    LOGI("installed (mainMenuUI=0x%x via %s, origVerdeHandleURI=%p)",
-         g_ivarMainMenuUI, how, (void *)g_origVerdeHandleURI);
+    LOGI("installed (mainMenuUI=0x%x via %s, world=0x%x via %s, origVerdeHandleURI=%p)",
+         g_ivarMainMenuUI, how, g_ivarWorld, howWorld, (void *)g_origVerdeHandleURI);
     return 1;
 }
 

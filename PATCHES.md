@@ -232,7 +232,7 @@ Set `WEBVIEW_TEST_CLASSPATH` to a JUnit 4 / Robolectric API 35 classpath (as for
 
 `--provider join-link=jarlpenguin` selects [JarlPenguin's join fix](patches/jarlpenguin/join-link/). It registers `blockheads:` and limits HTTP and HTTPS to `theblockheads.net` paths beginning with `/join.php`. This includes longer paths such as `/join.php/extra`. Android may still open web links in a browser.
 
-The latest pending invitation replaces earlier ones. The next frame with a menu passes it to the game, allowing the game to populate saved worlds first. During loading, the game can discard a link while a world and the menu coexist. During play the menu is usually absent, so an invitation can open after leaving the world.
+The latest pending invitation replaces earlier ones. At startup, it waits for the main menu so saved worlds can load first. If the next rendered frame finds a world open or loading, the invitation is discarded. Tap it again from the menu to join. If the world closes before another frame runs, the game can still open the invitation at the menu.
 
 This port preserves the game's startup callbacks. `Screen.fixes` loads the native library. Test ordinary starts, repeated links, Home and return, the selected server and saved worlds on Android before changing defaults.
 
