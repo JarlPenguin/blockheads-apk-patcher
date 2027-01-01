@@ -209,6 +209,79 @@ static void welcome(id self, SEL s, id message, id rules, BOOL edit) {
     origWelcome(self, s, message, rules, edit);
 }
 
+/* --- Adverts and trackers: before the menu the game asked a server whether it was in Europe, asked for consent, and started
+   Heyzap, Flurry and Noodlecake's news; then an advert at the start, and others while playing. None of them starts now. */
+
+static void no_trackers(id self, SEL s, int status) { SEND(void)(SEND(id)(self, sel("viewController")), sel("gdprCheckComplete")); }
+static void no_consent(id self, SEL s) { no_trackers(self, s, 0); }
+static void app_active(id self, SEL s, id application) { SEND(void)(SEND(id)(self, sel("viewController")), sel("didBecomeActive")); }
+static void nothing(id self, SEL s, id tag) {}
+static BOOL no(id self, SEL s, id tag) { return 0; }
+
+/* --- Paintings: an item with a picture was packed again, all of it, each time the chest or the pockets it is in were saved or
+   sent, and a chest is sent whole each time anything in it moves. An item's contents never change: they are packed once. */
+
+static char PACKED;
+static int ivType, ivA, ivB, ivSlots, ivSlot, ivContents;
+static int plain(id item) { return IVAR(id, item, ivContents) && !SEND(int)(IVAR(id, item, ivSlots), sel("count")); }
+static void keep(id item, id data) {  /* the first 8 bytes are the item, the rest its contents */
+    struct { unsigned at, n; } rest = {8, SEND(unsigned)(data, sel("length")) - 8};
+    assocSet(item, &PACKED, SEND(id, typeof(rest))(data, sel("subdataWithRange:"), rest), 1);
+}
+static id (*origSave)(id, SEL), (*origLoad)(id, SEL, id);
+static id save_item(id self, SEL s) {
+    id packed = assocGet(self, &PACKED), data;
+    if (packed) {
+        struct { unsigned short type, a, b; unsigned char slot, zero; } head =
+            {IVAR(int, self, ivType), IVAR(short, self, ivA), IVAR(short, self, ivB), IVAR(unsigned char, self, ivSlot), 0};
+        data = SEND(id, void *, unsigned)(getClass("NSMutableData"), sel("dataWithBytes:length:"), &head, sizeof head);
+        SEND(void, id)(data, sel("appendData:"), packed);
+        return data;
+    }
+    data = origSave(self, s);
+    if (plain(self)) keep(self, data);
+    return data;
+}
+static id load_item(id self, SEL s, id data) {
+    self = origLoad(self, s, data);
+    if (self && plain(self)) keep(self, data);
+    return self;
+}
+
+/* --- And then it was compressed twice more on its way out. What is compressed already goes in as it is, and what is compressed and
+   written as text only gets its letters shortened, as there is nothing repeated to look for: same format, same size, less work. */
+
+typedef struct { const void *in; unsigned left, total; void *out; unsigned room, size; void *msg, *state, *a, *f, *o; int kind; unsigned long adler, r; } Zip;
+static int (*zipInit)(Zip *, int, int, int, int, int, const char *, int), (*zip)(Zip *, int), (*zipEnd)(Zip *);
+static unsigned long (*zipBound)(Zip *, unsigned long);
+
+/* How alike the bytes are used tells it, from 3072 of them all over: their squares add up to 40000 in compressed data (3), 150000 when it
+   is in base64 (2), up to 450000 with some of the game's own text around (1, looked through quickly), and more in anything else (0). */
+static int compressed(const unsigned char *p, unsigned n) {
+    unsigned short seen[256] = {0};
+    unsigned sum = 0;
+    if (n < 4096) return 0;
+    for (int i = 0; i < 3072; i++) seen[p[(unsigned long long)n * i / 3072]]++;
+    for (int i = 0; i < 256; i++) sum += seen[i] * seen[i];
+    return sum < 52000 ? 3 : sum < 190000 ? 2 : sum < 450000;
+}
+static id (*origZip)(id, SEL);
+static id zip_data(id self, SEL s) {
+    Zip z = {0};
+    z.in = SEND(const void *)(self, sel("bytes"));
+    z.left = SEND(unsigned)(self, sel("length"));
+    int done = compressed(z.in, z.left);
+    if (!done || zipInit(&z, done < 3, 8, 31, 8, done == 2 ? 2 : 0, "1.2.5", sizeof z)) return origZip(self, s);  /* Z_HUFFMAN_ONLY */
+    z.room = zipBound(&z, z.left) + 64;
+    id data = SEND(id, unsigned)(getClass("NSMutableData"), sel("dataWithLength:"), z.room);
+    z.out = SEND(void *)(data, sel("mutableBytes"));
+    done = zip(&z, 4) == 1;  /* Z_FINISH, Z_STREAM_END */
+    zipEnd(&z);
+    if (!done) return origZip(self, s);
+    SEND(void, unsigned)(data, sel("setLength:"), z.size);
+    return data;
+}
+
 #define FIX(what, hooks, ivars) do { static const Hook h[] = {hooks}; static const Ivar v[] = {ivars}; INSTALL(what, h, v); } while (0)
 #define LIST(...) __VA_ARGS__
 
@@ -236,5 +309,13 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *v, void *reserved) {
         {"BlockTextPromptAlertView", "textViewDidChange:", prompt_changed, 0}),
         LIST({"UIManager", "signTextUI", &ivSign}));
     FIX("welcome", LIST({"GameView", "viewServerWelcomeMessage:customRules:allowEdit:", welcome, &origWelcome}), );
+    FIX("adverts", LIST({"EvolutionAppDelegate", "startThirdPartySDKs:", no_trackers, 0}, {"EvolutionAppDelegate", "checkGDPR", no_consent, 0},
+        {"EvolutionAppDelegate", "applicationDidBecomeActive:", app_active, 0}, {"GameView", "initAds", nothing, 0}, {"GameView", "startupInterstitial", nothing, 0},
+        {"GameView", "displayInterstitialForTag:", nothing, 0}, {"GameView", "hasRewardedVideoAvailable", no, 0}), );
+    FIX("paintings", LIST({"InventoryItem", "saveData", save_item, &origSave}, {"InventoryItem", "initWithSaveData:", load_item, &origLoad}),
+        LIST({"InventoryItem", "itemType", &ivType}, {"InventoryItem", "dataA", &ivA}, {"InventoryItem", "dataB", &ivB}, {"InventoryItem", "subItems", &ivSlots},
+        {"InventoryItem", "selectedSubItemIndex", &ivSlot}, {"InventoryItem", "dynamicObjectSaveDict", &ivContents}));
+    zipInit = dlsym(app, "deflateInit2_"); zip = dlsym(app, "deflate"); zipEnd = dlsym(app, "deflateEnd"); zipBound = dlsym(app, "deflateBound");
+    if (zipInit && zip && zipEnd && zipBound) FIX("compression", LIST({"NSData", "gzipDeflate", zip_data, &origZip}), );
     return JNI_VERSION_1_6;
 }

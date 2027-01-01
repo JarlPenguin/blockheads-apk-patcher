@@ -242,6 +242,10 @@ def patch_game(args):
         ('libApplication.so', 0x61e710, '6e00009a', '00f020e3'),
         # online worlds were paid by the day: no "LOW WORLD CREDIT!" nor "add credit" (-[World canAddWorldCredit] always says no)
         ('libApplication.so', 0x5d2ab8, '104c2de908b08de2', '0000a0e31eff2fe1'),
+        # the settings are read back after writing them. If they differed it slept and tried again without end, with everybody
+        # who needs a setting waiting, the game's thread too. Now it tries once: what isn't saved stays marked for the next time
+        ('libCoreFoundation.so', 0x1a67c8, '350300eb', '00f020e3'),
+        ('libCoreFoundation.so', 0x1a67d8, 'caffff1a', '00f020e3'),
         # HTTPS with TLS 1.2 in place of 1.0, which today's servers refuse (call to TLSv1_2_client_method)
         ('libSecurity.so', 0x40d74, '7f6a00eb', '766a00eb')):
         lib, old, new = bytearray((libs / name).read_bytes()), bytes.fromhex(old), bytes.fromhex(new)
@@ -301,7 +305,8 @@ def main():
 
     src = zipfile.ZipFile(patch_game(args))
     libs = {i.filename.split('/')[-1]: src.read(i) for i in src.infolist() if i.filename.startswith('lib/armeabi-v7a/')}
-    found = [m for n in src.namelist() if re.fullmatch(r'classes\d*\.dex', n) for m in natives(src.read(n))]
+    java = build_java(args)
+    found = [m for d in [*(src.read(n) for n in src.namelist() if re.fullmatch(r'classes\d*\.dex', n)), java] for m in natives(d)]
     write_natives(found, gen)
     exports = {s.name for d in libs.values() for s in ELFFile(io.BytesIO(d)).get_section_by_name('.dynsym').iter_symbols() if s.name.startswith('Java_') and s['st_shndx'] != 'SHN_UNDEF'}
     declared = {f'Java_{mangle(c)}_{mangle(n)}' for c, n, *_ in found}
@@ -327,7 +332,7 @@ def main():
             d = src.read(i)
             # the ARM libraries are mapped straight from the APK, so they can't be compressed
             z.writestr(zipfile.ZipInfo(i.filename), d, zipfile.ZIP_STORED if i.filename.startswith('lib/') else i.compress_type)
-        z.writestr(zipfile.ZipInfo(f'classes{sum(n.startswith("classes") for n in src.namelist()) + 1}.dex'), build_java(args), zipfile.ZIP_DEFLATED)
+        z.writestr(zipfile.ZipInfo(f'classes{sum(n.startswith("classes") for n in src.namelist()) + 1}.dex'), java, zipfile.ZIP_DEFLATED)
         for abi, files in host.items():
             for n, d in files.items():
                 z.writestr(zipfile.ZipInfo(f'lib/{abi}/{n}'), d, zipfile.ZIP_DEFLATED)

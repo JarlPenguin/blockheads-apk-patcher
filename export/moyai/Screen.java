@@ -9,9 +9,11 @@ import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.util.Log;
+import android.view.Choreographer;
 import android.view.Display;
 import android.view.DisplayCutout;
 import android.view.Surface;
+import android.view.SurfaceHolder;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -20,16 +22,21 @@ import android.view.WindowManager;
 import android.webkit.WebView;
 import android.widget.Button;
 
+import java.util.concurrent.Semaphore;
+
 /** The game fills its whole window, also around the camera. patches/display.c asks here what that window is like. */
 public final class Screen {
     static Activity game;
     private static View root;
+    private static Choreographer refresh;
 
     /** At the start, with the view that holds everything else. */
     public static void start(Activity a, View v) {
         game = a;
         root = v;
+        refresh = Choreographer.getInstance();
         cover(a.getWindow());
+        fast(a.getWindow());
         // from one side to the other the size is the same, and without this nobody would look again
         ((DisplayManager) a.getSystemService(Context.DISPLAY_SERVICE)).registerDisplayListener(new DisplayManager.DisplayListener() {
             @Override public void onDisplayAdded(int id) {}
@@ -44,6 +51,50 @@ public final class Screen {
         WindowManager.LayoutParams p = w.getAttributes();
         p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         w.setAttributes(p);
+    }
+
+    /** The screen's fastest mode at this resolution, up to 120 a second. */
+    private static void fast(Window w) {
+        Display d = w.getWindowManager().getDefaultDisplay();
+        Display.Mode now = d.getMode(), best = null;
+        for (Display.Mode m : d.getSupportedModes()) {
+            if (m.getPhysicalWidth() != now.getPhysicalWidth() || m.getPhysicalHeight() != now.getPhysicalHeight() || m.getRefreshRate() > 121) continue;
+            if (best == null || m.getRefreshRate() > best.getRefreshRate()) best = m;
+        }
+        if (best == null) return;
+        WindowManager.LayoutParams p = w.getAttributes();
+        p.preferredDisplayModeId = best.getModeId();
+        w.setAttributes(p);
+    }
+
+    /** Since Android 15 a game gets 60 unless it asks for more. */
+    public static void surface(SurfaceHolder h) {
+        if (Build.VERSION.SDK_INT >= 30 && h.getSurface().isValid()) h.getSurface().setFrameRate(120, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
+    }
+
+    private static final Semaphore shown = new Semaphore(0);
+    private static final Choreographer.FrameCallback FRAME = t -> { at = t; shown.release(); };
+    private static volatile long at;
+    private static long last;
+
+    /** Waits for the screen's next refresh, leaving out those that come faster than 120 a second. For patches/frames.c, from its thread. */
+    public static void frame() {
+        do {
+            refresh.postFrameCallback(FRAME);
+            shown.acquireUninterruptibly();
+        } while (at - last < 7_900_000 && at >= last);
+        last = at;
+    }
+
+    private static native void answer();
+    static native boolean online();
+
+    /** Over and over while there is nothing to draw on, as when a photo is being chosen: the server drops who doesn't answer for a few seconds. */
+    public static void idle() {
+        try {
+            answer();
+        } catch (UnsatisfiedLinkError e) { // frames isn't in
+        }
     }
 
     /** Pixels: width, height, orientation as iOS numbers it, margins of the camera (top, sides, bottom), and dots per inch. */
@@ -133,7 +184,7 @@ public final class Screen {
 
     /** The fixes for the native side, once the game's libraries are in. The last one moves the rows of a menu lan adds to. */
     public static void fixes() {
-        for (String s : new String[] {"display", "fixes", "lan", "drawfix", "exportworld"}) {
+        for (String s : new String[] {"display", "frames", "fixes", "lan", "drawfix", "exportworld"}) {
             try {
                 System.loadLibrary(s);
             } catch (UnsatisfiedLinkError e) { // better the game with one bug than no game
