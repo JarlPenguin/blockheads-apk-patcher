@@ -1,0 +1,207 @@
+.method private static getSplashScreen()Ljava/io/InputStream;
+    .locals 6
+
+    invoke-static {}, Lcom/apportable/app/VerdeApplication;->getApplication()Lcom/apportable/app/VerdeApplication;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Lcom/apportable/app/VerdeApplication;->getResources()Landroid/content/res/Resources;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Landroid/content/res/Resources;->getConfiguration()Landroid/content/res/Configuration;
+
+    move-result-object v1
+
+    iget v2, v1, Landroid/content/res/Configuration;->smallestScreenWidthDp:I
+
+    const/16 v3, 0x258
+
+    if-lt v2, v3, :cond_0
+
+    const/4 v2, 0x1
+
+    goto :goto_0
+
+    :cond_0
+    const/4 v2, 0x0
+
+    :goto_0
+    iget v1, v1, Landroid/content/res/Configuration;->orientation:I
+
+    const/4 v3, 0x2
+
+    if-ne v1, v3, :cond_1
+
+    const/4 v1, 0x1
+
+    goto :goto_1
+
+    :cond_1
+    const/4 v1, 0x0
+
+    :goto_1
+    invoke-virtual {v0}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+
+    move-result-object v0
+
+    iget v0, v0, Landroid/util/DisplayMetrics;->densityDpi:I
+
+    const/16 v3, 0xa0
+
+    if-le v0, v3, :cond_2
+
+    const/4 v0, 0x1
+
+    goto :goto_2
+
+    :cond_2
+    const/4 v0, 0x0
+
+    :goto_2
+    const/4 v3, 0x4
+
+    new-array v3, v3, [Ljava/lang/String;
+
+    if-eqz v1, :cond_4
+
+    if-eqz v0, :cond_3
+
+    const-string v4, "Default-Landscape@2x~ipad.png"
+
+    const-string v5, "Default-Landscape~ipad.png"
+
+    goto :goto_3
+
+    :cond_3
+    const-string v4, "Default-Landscape~ipad.png"
+
+    const-string v5, "Default-Landscape@2x~ipad.png"
+
+    :goto_3
+    const/4 v1, 0x0
+
+    aput-object v4, v3, v1
+
+    const/4 v1, 0x1
+
+    aput-object v5, v3, v1
+
+    const/4 v1, 0x2
+
+    const-string v4, "Default-568h@2x.png"
+
+    aput-object v4, v3, v1
+
+    const/4 v1, 0x3
+
+    const-string v4, "Default-568h.png"
+
+    aput-object v4, v3, v1
+
+    goto :goto_5
+
+    :cond_4
+    if-eqz v2, :cond_6
+
+    if-eqz v0, :cond_5
+
+    const-string v4, "Default-Portrait@2x~ipad.png"
+
+    const-string v5, "Default-Portrait~ipad.png"
+
+    goto :goto_4
+
+    :cond_5
+    const-string v4, "Default-Portrait~ipad.png"
+
+    const-string v5, "Default-Portrait@2x~ipad.png"
+
+    goto :goto_4
+
+    :cond_6
+    if-eqz v0, :cond_7
+
+    const-string v4, "Default-568h@2x.png"
+
+    const-string v5, "Default-568h.png"
+
+    goto :goto_4
+
+    :cond_7
+    const-string v4, "Default-568h.png"
+
+    const-string v5, "Default-568h@2x.png"
+
+    :goto_4
+    const/4 v1, 0x0
+
+    aput-object v4, v3, v1
+
+    const/4 v1, 0x1
+
+    aput-object v5, v3, v1
+
+    if-eqz v0, :cond_8
+
+    const/4 v1, 0x2
+
+    const-string v4, "Default@2x.png"
+
+    aput-object v4, v3, v1
+
+    const/4 v1, 0x3
+
+    const-string v4, "Default.png"
+
+    aput-object v4, v3, v1
+
+    goto :goto_5
+
+    :cond_8
+    const/4 v1, 0x2
+
+    const-string v4, "Default.png"
+
+    aput-object v4, v3, v1
+
+    const/4 v1, 0x3
+
+    const-string v4, "Default@2x.png"
+
+    aput-object v4, v3, v1
+
+    :goto_5
+    array-length v0, v3
+
+    const/4 v1, 0x0
+
+    :goto_6
+    if-ge v1, v0, :cond_a
+
+    aget-object v2, v3, v1
+
+    invoke-static {v2}, Lcom/apportable/app/SplashScreen;->getAsset(Ljava/lang/String;)Ljava/io/InputStream;
+
+    move-result-object v4
+
+    if-eqz v4, :cond_9
+
+    sput-object v2, Lcom/apportable/app/SplashScreen;->sChosen:Ljava/lang/String;
+
+    const-string v5, "SPLASHFIX"
+
+    invoke-static {v5, v2}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    return-object v4
+
+    :cond_9
+    add-int/lit8 v1, v1, 0x1
+
+    goto :goto_6
+
+    :cond_a
+    const/4 v0, 0x0
+
+    return-object v0
+.end method

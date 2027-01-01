@@ -33,6 +33,10 @@ On 2026-12-29, a local, LLM-assisted change to `signs=jarlpenguin` added
 bounded prefix search in `signfix.c` and `paste.h` using Foundation's
 composed-character ranges. The sign port's licence and dependencies apply.
 
+## Display and launch artwork
+
+`splash=jarlpenguin`: Copyright (C) 2026 JarlPenguin and contributors, [GPL-3.0-only](../jarlpenguin/LICENSE). [Source: display-fix.patch at df26de9](https://github.com/JarlPenguin/blockheads-android-patches/blob/df26de96f19bb4cde4cf83e6aff86761b0be50e8/display-fix.patch#L829). The [checked smali edits](../jarlpenguin/splash/) retain the selector, drawing helper, view cleanup and `reselect()` with a 1.7.6 activity anchor. They omit the sensor listener, natural orientation and rotation changes. Adapted with LLM assistance on 2027-01-01. Smali context and launch images belong to the game; the patch uses existing assets. Combined distribution remains unreviewed.
+
 ## New camera repairs for 1.7.6
 
 - `camera-permission=jarlpenguin`: [Java Fragment and two checked edits](../jarlpenguin/camera-permission/), new LLM-assisted work for this fork. The edit context comes from the pinned 1.7.6 `com.noodlecake.utils.NoodlePermissionGranter` in `classes3.dex`. Uses the Android platform Fragment API on API 23+ and the existing `nativePermissionGrantedResult(IZ)V` bridge. No 1.7.5 sources, new native code or Moyai-specific Java APIs. Game rights remain with their owners. No additional licence grant or distribution approval is asserted.

@@ -1,0 +1,8 @@
+    .line 252
+    if-eqz v2, :cond_17
+
+    sput-object v9, Lcom/apportable/app/SplashScreen;->sImageView:Landroid/widget/ImageView;
+
+    invoke-static {v9, v0, v3, v8, v7}, Lcom/apportable/app/SplashScreen;->applyLetterbox(Landroid/widget/ImageView;Landroid/graphics/Bitmap;Landroid/graphics/Paint;FF)V
+
+    goto/16 :goto_5

@@ -111,6 +111,63 @@ class ProviderTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
                     providers.resolve(overrides=opts)
 
+    def test_splash_interactions_and_shared_activity_edits(self):
+        hooks = ('SplashScreen.getSplashScreen()Ljava/io/InputStream;',
+                 'SplashScreen.hide(Landroid/widget/FrameLayout;)V',
+                 'SplashScreen.show(Landroid/widget/FrameLayout;)V',
+                 'VerdeActivity.onConfigurationChanged(Landroid/content/res/Configuration;)V')
+        for preset in ('split', 'candidate'):
+            for display, storage in itertools.product(('moyai', 'stock'), ('stock', 'jarlpenguin')):
+                opts = [f'display={display}', f'storage={storage}']
+                base = providers.resolve(preset, overrides=opts)
+                plan = providers.resolve(preset, overrides=[*opts, 'splash=jarlpenguin'])
+                self.assertEqual(plan, providers.resolve(preset, overrides=['splash=jarlpenguin', *opts]))
+                self.assertEqual(plan.enabled, base.enabled)
+                self.assertEqual(plan.libraries, base.libraries)
+                self.assertEqual(plan.providers, {**base.providers, 'splash': 'jarlpenguin'})
+                self.assertEqual(plan.hooks, {**base.hooks, **{h: ['splash=jarlpenguin'] for h in hooks}})
+        for hook in hooks:
+            extra = replace(FIXTURE, hooks=(hook,))
+            entries = tuple(extra if p == FIXTURE else p for p in providers.PROVIDERS)
+            with self.subTest(hook=hook), patch.object(providers, 'PROVIDERS', entries):
+                with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                    providers.resolve(overrides=[BACK, 'splash=jarlpenguin'])
+        activity_target = 'smali/com/apportable/activity/VerdeActivity.smali'
+        splash_target = 'smali/com/apportable/app/SplashScreen.smali'
+        splash_anchor = (providers.SPLASH / 'activity.before.txt').read_text(encoding='utf-8')
+        for display, back, storage in itertools.product(
+                ('moyai', 'stock'), ('moyai', 'stock', 'fixture'), ('stock', 'jarlpenguin')):
+            with self.subTest(display=display, back=back, storage=storage):
+                plan = providers.resolve(
+                    overrides=[f'display={display}', f'back-button={back}', f'storage={storage}',
+                               'splash=jarlpenguin'])
+                diff, _, _ = profile.prepare(self.root, plan.enabled, plan.libraries)
+                tree = self.root / f'splash-{display}-{back}-{storage}'
+                target = tree / activity_target
+                target.parent.mkdir(parents=True, exist_ok=True)
+                content = (apply(diff.read_bytes())[activity_target].decode('utf-8')
+                           + '\n.method public onConfigurationChanged(Landroid/content/res/Configuration;)V\n'
+                           + splash_anchor + '.end method\n')
+                for module in plan.modules:
+                    for edit in module.edits:
+                        if edit.target == activity_target and edit.before.name not in ('activity.before.txt', 'before.txt'):
+                            text = edit.before.read_text(encoding='utf-8')
+                            if text not in content:
+                                content += '\n' + text
+                        elif edit.target != activity_target:
+                            path = tree / edit.target
+                            path.parent.mkdir(parents=True, exist_ok=True)
+                            with path.open('a', encoding='utf-8') as f:
+                                f.write(edit.before.read_text(encoding='utf-8'))
+                target.write_text(content, encoding='utf-8')
+                edits.apply(tree, plan.modules)
+                result = target.read_text(encoding='utf-8')
+                self.assertIn('SplashScreen;->reselect()V', result)
+                self.assertEqual('Screen;->height()I' in result, display == 'moyai')
+                self.assertEqual('BackFixture;->press' in result, back == 'fixture')
+                self.assertEqual('mPermissionRequestAttempted' in result, storage == 'jarlpenguin')
+                self.assertIn('sImageView', (tree / splash_target).read_text(encoding='utf-8'))
+
     def test_storage_preserves_upstream_features_and_native_ports(self):
         ports = [f'{name}=jarlpenguin' for name in ('email', 'paint', 'selection', 'signs', 'sounds', 'welcome')]
         for preset in ('split', 'candidate'):
@@ -259,7 +316,7 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(report.stdout, providers.resolve(overrides=[BACK]).report())
         self.assertEqual(cli('--list-patches').stdout.splitlines(),
                          sorted([*profile.FEATURES, 'storage', 'camera-permission', 'camera-save',
-                                 'music-loop', 'webview-orientation']))
+                                 'music-loop', 'splash', 'webview-orientation']))
         for flags in (['--provider', 'privacy'], ['--provider', 'privacy=fixture'],
                       ['--provider', 'storage=moyai'], ['--profile', 'upstream', '--disable', 'storage'],
                       ['--disable', 'storage', '--provider', 'storage=jarlpenguin'],

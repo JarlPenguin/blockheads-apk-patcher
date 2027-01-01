@@ -52,6 +52,7 @@ JOIN_LINK = profile.PATCHES / 'jarlpenguin/join-link'
 MUSIC = profile.PATCHES / 'jarlpenguin/music'
 MUSIC_LOOP = profile.PATCHES / 'jarlpenguin/music-loop'
 SIGNS = profile.PATCHES / 'jarlpenguin/signs'
+SPLASH = profile.PATCHES / 'jarlpenguin/splash'
 STORAGE = profile.PATCHES / 'jarlpenguin/storage'
 STARTUP_GL = profile.PATCHES / 'jarlpenguin/startup-gl'
 WELCOME = profile.PATCHES / 'jarlpenguin/welcome'
@@ -130,6 +131,16 @@ PROVIDERS = (
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
              initialization=('constructor',), after=('fixes',), before=('lan',),
              hooks=('GameView.actuallyDoExitWorldRightNowReallyNow',)),
+    Provider('splash', 'jarlpenguin',
+             edits=(*(Edit('smali/com/apportable/app/SplashScreen.smali',
+                           SPLASH / f'{part}.before.txt', SPLASH / f'{part}.after.txt')
+                      for part in ('fields', 'letterbox', 'select', 'hide', 'reselect', 'show')),
+                    Edit('smali/com/apportable/activity/VerdeActivity.smali',
+                         SPLASH / 'activity.before.txt', SPLASH / 'activity.after.txt')),
+             hooks=('SplashScreen.getSplashScreen()Ljava/io/InputStream;',
+                    'SplashScreen.hide(Landroid/widget/FrameLayout;)V',
+                    'SplashScreen.show(Landroid/widget/FrameLayout;)V',
+                    'VerdeActivity.onConfigurationChanged(Landroid/content/res/Configuration;)V')),
     Provider('startup-gl', 'jarlpenguin',
              edits=(Edit('smali/com/apportable/gl/GLSurfaceView$1.smali',
                          STARTUP_GL / 'retry.before.txt', STARTUP_GL / 'retry.after.txt'),),

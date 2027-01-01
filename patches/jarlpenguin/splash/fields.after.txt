@@ -1,0 +1,7 @@
+.field private static sAlreadyShown:Z
+
+.field private static sChosen:Ljava/lang/String;
+
+.field private static sImageView:Landroid/widget/ImageView;
+
+.field private static sSplashLayout:Landroid/widget/FrameLayout;

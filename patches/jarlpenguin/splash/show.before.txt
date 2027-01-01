@@ -1,0 +1,112 @@
+    .line 252
+    if-eqz v2, :cond_17
+
+    .line 253
+    float-to-int v1, v8
+
+    float-to-int v2, v7
+
+    sget-object v4, Landroid/graphics/Bitmap$Config;->ARGB_8888:Landroid/graphics/Bitmap$Config;
+
+    invoke-static {v1, v2, v4}, Landroid/graphics/Bitmap;->createBitmap(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+
+    move-result-object v1
+
+    .line 254
+    new-instance v2, Landroid/graphics/Canvas;
+
+    invoke-direct {v2, v1}, Landroid/graphics/Canvas;-><init>(Landroid/graphics/Bitmap;)V
+
+    .line 255
+    int-to-float v4, v6
+
+    int-to-float v10, v5
+
+    div-float v10, v8, v10
+
+    mul-float/2addr v4, v10
+
+    .line 256
+    sub-float v10, v7, v4
+
+    const/high16 v11, 0x40000000    # 2.0f
+
+    div-float/2addr v10, v11
+
+    .line 258
+    const/4 v11, 0x0
+
+    cmpl-float v11, v10, v11
+
+    if-lez v11, :cond_12
+
+    .line 259
+    new-instance v11, Landroid/graphics/Rect;
+
+    const/4 v12, 0x0
+
+    const/4 v13, 0x0
+
+    const/4 v14, 0x1
+
+    invoke-direct {v11, v12, v13, v5, v14}, Landroid/graphics/Rect;-><init>(IIII)V
+
+    new-instance v12, Landroid/graphics/RectF;
+
+    const/4 v13, 0x0
+
+    const/4 v14, 0x0
+
+    invoke-direct {v12, v13, v14, v8, v10}, Landroid/graphics/RectF;-><init>(FFFF)V
+
+    invoke-virtual {v2, v0, v11, v12, v3}, Landroid/graphics/Canvas;->drawBitmap(Landroid/graphics/Bitmap;Landroid/graphics/Rect;Landroid/graphics/RectF;Landroid/graphics/Paint;)V
+
+    .line 260
+    :cond_12
+    new-instance v11, Landroid/graphics/Rect;
+
+    const/4 v12, 0x0
+
+    const/4 v13, 0x0
+
+    invoke-direct {v11, v12, v13, v5, v6}, Landroid/graphics/Rect;-><init>(IIII)V
+
+    new-instance v12, Landroid/graphics/RectF;
+
+    const/4 v13, 0x0
+
+    add-float/2addr v4, v10
+
+    invoke-direct {v12, v13, v10, v8, v4}, Landroid/graphics/RectF;-><init>(FFFF)V
+
+    invoke-virtual {v2, v0, v11, v12, v3}, Landroid/graphics/Canvas;->drawBitmap(Landroid/graphics/Bitmap;Landroid/graphics/Rect;Landroid/graphics/RectF;Landroid/graphics/Paint;)V
+
+    .line 262
+    const/4 v4, 0x0
+
+    cmpl-float v4, v10, v4
+
+    if-lez v4, :cond_13
+
+    .line 263
+    new-instance v4, Landroid/graphics/Rect;
+
+    const/4 v11, 0x0
+
+    add-int/lit8 v12, v6, -0x1
+
+    invoke-direct {v4, v11, v12, v5, v6}, Landroid/graphics/Rect;-><init>(IIII)V
+
+    new-instance v5, Landroid/graphics/RectF;
+
+    const/4 v6, 0x0
+
+    sub-float v10, v7, v10
+
+    invoke-direct {v5, v6, v10, v8, v7}, Landroid/graphics/RectF;-><init>(FFFF)V
+
+    invoke-virtual {v2, v0, v4, v5, v3}, Landroid/graphics/Canvas;->drawBitmap(Landroid/graphics/Bitmap;Landroid/graphics/Rect;Landroid/graphics/RectF;Landroid/graphics/Paint;)V
+
+    .line 264
+    :cond_13
+    invoke-virtual {v9, v1}, Landroid/widget/ImageView;->setImageBitmap(Landroid/graphics/Bitmap;)V

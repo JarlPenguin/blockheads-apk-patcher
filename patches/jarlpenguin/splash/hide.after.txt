@@ -1,0 +1,6 @@
+    sput-object v0, Lcom/apportable/app/SplashScreen;->sSplashLayout:Landroid/widget/FrameLayout;
+
+    sput-object v0, Lcom/apportable/app/SplashScreen;->sImageView:Landroid/widget/ImageView;
+
+    goto :goto_0
+.end method

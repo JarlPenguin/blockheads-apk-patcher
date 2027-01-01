@@ -89,6 +89,12 @@ Each build writes this JSON to `<build>/selected/selection.json`. It lists provi
 
 `candidate` is an **experimental baseline**. It keeps `paused-audio`, `audio-wait` and `run-loop` at stock and requires Moyai's `server-directory`, `more-games`, `tls`, `world-credit`, `fonts`, `export` and `drawfix`. Everything else starts at the full control setting. For experiments outside those constraints use `split`. **Restore the full control** with `--profile split` and no `--provider` or `--disable` options.
 
+### Launch artwork
+
+`--provider splash=jarlpenguin` selects [dynamic splash artwork](patches/jarlpenguin/splash/) independently of gameplay scale. Stock starts with `Default-568h@2x.png`. The port prefers landscape iPad artwork in landscape. In portrait it uses iPad art from a configured smallest width of 600 dp and phone art below that. Above 160 dpi it prefers the high-resolution variant.
+
+While the splash is attached, a configuration change checks the filename again. The original port redraws only when that name changes. It fits the image to the width and centers it vertically, so wide windows can still crop it. The port leaves orientation requests and sensor handling alone. Both presets default to `splash=stock`; `--disable splash` restores that choice.
+
 ### GL startup and temporary activities
 
 `split` and `candidate` default to `startup-gl=moyai`. At launch, if the primary EGL context is missing, Moyai schedules another attempt in 100 ms. After launch, each game tick waits for an EGL surface, processing Android messages between attempts. The game can handle a window message while its native timers are still waiting for the tick to finish.

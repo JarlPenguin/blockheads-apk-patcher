@@ -1,0 +1,100 @@
+.method public static reselect()V
+    .locals 6
+
+    sget-object v0, Lcom/apportable/app/SplashScreen;->sImageView:Landroid/widget/ImageView;
+
+    if-eqz v0, :cond_0
+
+    sget-object v0, Lcom/apportable/app/SplashScreen;->sSplashLayout:Landroid/widget/FrameLayout;
+
+    if-eqz v0, :cond_0
+
+    :try_start_0
+    sget-object v0, Lcom/apportable/app/SplashScreen;->sChosen:Ljava/lang/String;
+
+    invoke-static {}, Lcom/apportable/app/SplashScreen;->getSplashScreen()Ljava/io/InputStream;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_0
+
+    sget-object v2, Lcom/apportable/app/SplashScreen;->sChosen:Ljava/lang/String;
+
+    invoke-virtual {v2, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    if-nez v2, :cond_0
+
+    invoke-static {v1}, Landroid/graphics/BitmapFactory;->decodeStream(Ljava/io/InputStream;)Landroid/graphics/Bitmap;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_0
+
+    new-instance v2, Landroid/graphics/Paint;
+
+    invoke-direct {v2}, Landroid/graphics/Paint;-><init>()V
+
+    const/4 v3, 0x1
+
+    invoke-virtual {v2, v3}, Landroid/graphics/Paint;->setFilterBitmap(Z)V
+
+    const/4 v3, 0x0
+
+    invoke-virtual {v2, v3}, Landroid/graphics/Paint;->setDither(Z)V
+
+    invoke-static {}, Lcom/apportable/app/VerdeApplication;->getApplication()Lcom/apportable/app/VerdeApplication;
+
+    move-result-object v3
+
+    invoke-virtual {v3}, Lcom/apportable/app/VerdeApplication;->getWindowManager()Landroid/view/WindowManager;
+
+    move-result-object v4
+
+    invoke-interface {v4}, Landroid/view/WindowManager;->getDefaultDisplay()Landroid/view/Display;
+
+    move-result-object v4
+
+    invoke-virtual {v4}, Landroid/view/Display;->getWidth()I
+
+    move-result v4
+
+    int-to-float v4, v4
+
+    invoke-virtual {v3}, Lcom/apportable/app/VerdeApplication;->getWindowManager()Landroid/view/WindowManager;
+
+    move-result-object v5
+
+    invoke-interface {v5}, Landroid/view/WindowManager;->getDefaultDisplay()Landroid/view/Display;
+
+    move-result-object v5
+
+    invoke-virtual {v5}, Landroid/view/Display;->getHeight()I
+
+    move-result v5
+
+    int-to-float v5, v5
+
+    sget-object v3, Lcom/apportable/app/SplashScreen;->sImageView:Landroid/widget/ImageView;
+
+    invoke-static {v3, v1, v2, v4, v5}, Lcom/apportable/app/SplashScreen;->applyLetterbox(Landroid/widget/ImageView;Landroid/graphics/Bitmap;Landroid/graphics/Paint;FF)V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    :cond_0
+    return-void
+
+    :catch_0
+    move-exception v0
+
+    const-string v1, "SPLASHFIX"
+
+    const-string v2, "reselect failed"
+
+    invoke-static {v1, v2}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;)I
+
+    return-void
+.end method
+
+.method public static show(Landroid/widget/FrameLayout;)V

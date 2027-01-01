@@ -1,0 +1,72 @@
+.method private static getSplashScreen()Ljava/io/InputStream;
+    .locals 1
+
+    .prologue
+    .line 63
+    const-string v0, "Default-568h@2x.png"
+
+    invoke-static {v0}, Lcom/apportable/app/SplashScreen;->getAsset(Ljava/lang/String;)Ljava/io/InputStream;
+
+    move-result-object v0
+
+    .line 64
+    if-eqz v0, :cond_1
+
+    .line 93
+    :cond_0
+    :goto_0
+    return-object v0
+
+    .line 68
+    :cond_1
+    const-string v0, "Default-568h@2x~iphone.png"
+
+    invoke-static {v0}, Lcom/apportable/app/SplashScreen;->getAsset(Ljava/lang/String;)Ljava/io/InputStream;
+
+    move-result-object v0
+
+    .line 69
+    if-nez v0, :cond_0
+
+    .line 73
+    const-string v0, "Default@2x.png"
+
+    invoke-static {v0}, Lcom/apportable/app/SplashScreen;->getAsset(Ljava/lang/String;)Ljava/io/InputStream;
+
+    move-result-object v0
+
+    .line 74
+    if-nez v0, :cond_0
+
+    .line 78
+    const-string v0, "Default@2x~iphone.png"
+
+    invoke-static {v0}, Lcom/apportable/app/SplashScreen;->getAsset(Ljava/lang/String;)Ljava/io/InputStream;
+
+    move-result-object v0
+
+    .line 79
+    if-nez v0, :cond_0
+
+    .line 83
+    const-string v0, "Default.png"
+
+    invoke-static {v0}, Lcom/apportable/app/SplashScreen;->getAsset(Ljava/lang/String;)Ljava/io/InputStream;
+
+    move-result-object v0
+
+    .line 84
+    if-nez v0, :cond_0
+
+    .line 88
+    const-string v0, "Default~iphone.png"
+
+    invoke-static {v0}, Lcom/apportable/app/SplashScreen;->getAsset(Ljava/lang/String;)Ljava/io/InputStream;
+
+    move-result-object v0
+
+    .line 89
+    if-eqz v0, :cond_0
+
+    goto :goto_0
+.end method
