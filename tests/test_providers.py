@@ -317,7 +317,7 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(report.stdout, providers.resolve(overrides=[BACK]).report())
         self.assertEqual(cli('--list-patches').stdout.splitlines(),
                          sorted([*profile.FEATURES, 'storage', 'camera-permission', 'camera-save',
-                                 'music-loop', 'splash', 'webview-orientation']))
+                                 'compact-menu', 'music-loop', 'splash', 'webview-orientation']))
         for flags in (['--provider', 'privacy'], ['--provider', 'privacy=fixture'],
                       ['--provider', 'storage=moyai'], ['--profile', 'upstream', '--disable', 'storage'],
                       ['--disable', 'storage', '--provider', 'storage=jarlpenguin'],
@@ -543,6 +543,97 @@ class ProviderTests(unittest.TestCase):
                       ['--disable', 'display', '--provider', 'display=jarlpenguin'],
                       ['--provider', 'display=jarlpenguin', '--provider', 'display=moyai']):
             self.assertEqual(cli('--build', str(self.root), *flags).returncode, 2)
+
+    def test_compact_menu_chain_and_load_order(self):
+        init = 'LoadWorldUI.initWithDelegate:windowInfo:cache:cloudInterface:'
+        world = 'LoadWorldUI.currentWorldChanged:'
+        window = 'LoadWorldUI.windowInfoChanged:'
+        compact = 'compact-menu=jarlpenguin'
+        self.assertNotIn('compact-menu', providers.resolve('upstream').providers)
+        self.assertEqual(providers.resolve('split').providers['compact-menu'], 'stock')
+        self.assertEqual(providers.resolve('candidate').providers['compact-menu'], 'stock')
+        self.assertIn('load_window(self, sel("windowInfoChanged:"),',
+                      (profile.PATCHES / 'lan.c').read_text(encoding='utf-8'))
+
+        # Verify opt-in only changes Screen.java, leaving fixes.c and game.patch identical.
+        def prepare(plan):
+            patch, sources, java = profile.prepare(self.root, plan.enabled, plan.libraries)
+            fixes = next(p for p in sources if p.name == 'fixes.c').read_bytes()
+            screen = next(p for p in java if p.name == 'Screen.java').read_bytes()
+            return fixes, patch.read_bytes(), screen
+
+        for preset in ('split', 'candidate'):
+            base = providers.resolve(preset)
+            plan = providers.resolve(preset, overrides=[compact])
+            module, = plan.modules
+            self.assertEqual(module.library, 'compactmenu')
+            self.assertEqual(module.sources, (profile.PATCHES / 'integration/compact-menu/compactmenu.c',))
+            self.assertEqual(module.headers, (profile.PATCHES / 'objc.h',))
+            self.assertEqual(module.initialization, ('JNI_OnLoad',))
+            self.assertEqual((module.after, module.before), (('fixes',), ('lan',)))
+            base_out, port_out = prepare(base), prepare(plan)
+            self.assertEqual(port_out[:2], base_out[:2])
+            self.assertEqual(port_out[2].replace(b'"compactmenu", ', b''), base_out[2])
+
+        # Verify actual load order and windowInfoChanged: owner chain across omissions.
+        combos = [
+            ('split', lan, exp, draw)
+            for lan, exp, draw in itertools.product(('moyai', 'stock'), repeat=3)
+        ] + [
+            ('candidate', lan, 'moyai', 'moyai')
+            for lan in ('moyai', 'stock')
+        ]
+        for preset, lan, exp, draw in combos:
+            opts = [f'lan={lan}', f'export={exp}', f'drawfix={draw}', 'selection=jarlpenguin', compact]
+            with self.subTest(preset=preset, opts=opts):
+                plan = providers.resolve(preset, overrides=opts)
+                self.assertEqual(plan, providers.resolve(preset, overrides=opts[::-1]))
+                idx = plan.libraries.index('compactmenu')
+                self.assertLess(plan.libraries.index('fixes'), idx)
+                if lan == 'moyai':
+                    self.assertLess(idx, plan.libraries.index('lan'))
+                    # Direct call from LAN's options() invokes origLoadWindow -> compactmenu.
+                    self.assertLess(plan.hooks[window].index(compact), plan.hooks[window].index('lan=moyai'))
+                if draw == 'moyai':
+                    self.assertLess(idx, plan.libraries.index('drawfix'))
+                if exp == 'moyai':
+                    self.assertLess(idx, plan.libraries.index('exportworld'))
+                expected = [o for o, on in ((compact, True),
+                                            ('lan=moyai', lan == 'moyai'),
+                                            ('export=moyai', exp == 'moyai')) if on]
+                self.assertEqual(plan.hooks[window], expected)
+                self.assertEqual(plan.hooks[init], [compact])
+                self.assertEqual(plan.hooks[world], [compact])
+
+        omitted = providers.resolve(disable=['lan', 'export', 'drawfix', *native.FEATURES], overrides=[compact])
+        self.assertEqual(omitted.libraries, ['display', 'compactmenu'])
+
+        for hook, opts in (
+                (window, [BACK]),
+                (window, [BACK, 'lan=stock']),
+                (window, [BACK, 'export=stock']),
+                (window, [BACK, compact]),
+                (window, [BACK, 'lan=stock', compact]),
+                (window, [BACK, 'export=stock', compact]),
+                (init, [BACK, compact]),
+                (world, [BACK, compact])):
+            extra = replace(FIXTURE, hooks=(hook,))
+            entries = tuple(extra if p == FIXTURE else p for p in providers.PROVIDERS)
+            with self.subTest(hook=hook, opts=opts), patch.object(providers, 'PROVIDERS', entries):
+                with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                    providers.resolve(overrides=opts)
+
+        fake_compact = replace(FIXTURE, feature='compact-menu', hooks=(window,))
+        entries = tuple(fake_compact if p.feature == 'compact-menu' else p for p in providers.PROVIDERS)
+        with patch.object(providers, 'PROVIDERS', entries):
+            with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                providers.resolve(overrides=['compact-menu=fixture'])
+
+        late = replace(module, after=('exportworld',), before=())
+        entries = tuple(late if p == module else p for p in providers.PROVIDERS)
+        with patch.object(providers, 'PROVIDERS', entries):
+            with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                providers.resolve(overrides=[compact])
 
     def test_jni_ownership(self):
         method = ('fixture/BackFixture', 'ready', [], 'Z')

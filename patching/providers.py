@@ -46,6 +46,7 @@ class Provider:
 # lives outside both authors' source trees and is never selected by a preset.
 FIXTURE = profile.ROOT / 'tests/fixtures/back'
 CAMERA_PERMISSION = profile.PATCHES / 'jarlpenguin/camera-permission'
+COMPACT_MENU = profile.PATCHES / 'integration/compact-menu'
 GRANTER = 'smali_classes3/com/noodlecake/utils/NoodlePermissionGranter.smali'
 GL_WAIT = profile.PATCHES / 'jarlpenguin/gl-wait'
 JOIN_LINK = profile.PATCHES / 'jarlpenguin/join-link'
@@ -71,6 +72,14 @@ PROVIDERS = (
                               CAMERA_PERMISSION / f'{part}.after.txt')
                          for part in ('callback', 'request')),
              hooks=('NoodlePermissionGranter.grantPermission(Landroid/app/Activity;ILjava/lang/String;)V',)),
+    Provider('compact-menu', 'jarlpenguin', library='compactmenu',
+             sources=(COMPACT_MENU / 'compactmenu.c',),
+             headers=(profile.PATCHES / 'objc.h',),
+             cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
+             initialization=('JNI_OnLoad',), after=('fixes',), before=('lan',),
+             hooks=('LoadWorldUI.initWithDelegate:windowInfo:cache:cloudInterface:',
+                    'LoadWorldUI.currentWorldChanged:',
+                    'LoadWorldUI.windowInfoChanged:')),
     DISPLAY,
     Provider('email', 'jarlpenguin', library='mailinvitefix',
              sources=(profile.PATCHES / 'jarlpenguin/email/mailinvitefix.c',),
@@ -196,7 +205,7 @@ KEEP = {'server-directory', 'more-games', 'tls', 'world-credit', 'fonts', 'expor
 CHAINS = {
     'EvolutionViewController.drawFrame': ['display=moyai', 'display=jarlpenguin', 'join-link=moyai'],
     'LoadWorldUI.optionsButton:': ['lan=moyai', 'export=moyai'],
-    'LoadWorldUI.windowInfoChanged:': ['lan=moyai', 'export=moyai'],
+    'LoadWorldUI.windowInfoChanged:': ['compact-menu=jarlpenguin', 'lan=moyai', 'export=moyai'],
     'GameView.didBecomeActive': ['selection=moyai', 'music=jarlpenguin'],
     'GameView.didEnterBackground': ['lan=moyai', 'music=jarlpenguin'],
     'BlockheadsWebView.onCreate(Landroid/os/Bundle;)V': ['webview-insets=jarlpenguin', 'welcome=jarlpenguin'],
@@ -350,6 +359,11 @@ def resolve(preset='split', disable=(), overrides=()):
     edits.validate(modules)
     enabled = upstream_features(choices)
     order = load_order(enabled, modules)
+    # Native wrappers must be checked in loader order. LAN also calls its
+    # saved windowInfoChanged: directly when creating the hosting button.
+    positions = {f'{f}={choices[f]}': order.index(lib)
+                 for lib, features in profile.LIBRARIES.items() for f in features if f in enabled}
+    positions.update({f'{m.feature}={m.name}': order.index(m.library) for m in modules if m.library})
     hooks = {}
     parts = native.split(native.ORIGINAL.read_bytes())
     for feature in ('display', *native.FEATURES, 'lan', 'drawfix', 'export', 'back-button'):
@@ -361,6 +375,8 @@ def resolve(preset='split', disable=(), overrides=()):
         for target in module.hooks:
             hooks.setdefault(target, []).append(f'{module.feature}={module.name}')
     for target, owners in hooks.items():
+        if len(owners) > 1 and all(o in positions for o in owners):
+            owners.sort(key=positions.get)
         expected = [o for o in CHAINS.get(target, ()) if o in selected]
         if len(owners) > 1 and owners != expected:
             raise ValueError(f'Conflicting hooks for {target}: {owners}')

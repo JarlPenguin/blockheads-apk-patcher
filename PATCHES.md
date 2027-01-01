@@ -105,6 +105,18 @@ The [adapter](patching/display.py) changes only generated copies of `Screen.java
 
 While the splash is attached, a configuration change checks the filename again. The original port redraws only when that name changes. It fits the image to the width and centers it vertically, so wide windows can still crop it. The port leaves orientation requests and sensor handling alone. Both presets default to `splash=stock`; `--disable splash` restores that choice.
 
+### Short world-selection windows
+
+`--provider compact-menu=jarlpenguin` enables a [local 1.7.6 fix](patches/integration/compact-menu/compactmenu.c). Both presets default to `compact-menu=stock`. In the wide layout (both dimensions at least 415 points), Play needs 324 points below the center. If it crosses the bottom safe edge, use the game's compact frames for Play, Options, character previews, names and the disabled-world message.
+
+The stacked arrangement needs 232 points below center. With less height, use side-by-side controls if both sides have 230 points free and there's room for the 160-point preview extent below center. If neither fits, the stacked version can still clip. The fix leaves the gameplay scale and inventory alone.
+
+Inspect all three choices together:
+
+```sh
+python build_split.py --profile candidate --provider display=jarlpenguin --provider splash=jarlpenguin --provider compact-menu=jarlpenguin --show-selection
+```
+
 ### GL startup and temporary activities
 
 `split` and `candidate` default to `startup-gl=moyai`. At launch, if the primary EGL context is missing, Moyai schedules another attempt in 100 ms. After launch, each game tick waits for an EGL surface, processing Android messages between attempts. The game can handle a window message while its native timers are still waiting for the tick to finish.
@@ -275,7 +287,7 @@ The checker compares uncompressed entries and compression methods outside signat
 4. Build one ARMv7 library per native provider. Declare `initialization` as `('constructor',)`, `('JNI_OnLoad',)` or both in execution order. Declare new native methods as `package/Class.method(parameters)return` in `jni`, using DEX descriptors. The builder scans both game and helper DEX files, rejects new duplicate classes, and checks new declarations against exported JNI symbols. New dynamic `RegisterNatives` bindings need separate support and review. Keep the single `Screen.fixes` loader; omit per-port loader hunks.
 5. Test the full, stock and replacement selections, including reuse of one build directory. Check both ABI paths and the control rollback. Keep behavior changes separate from the first working port.
 
-The reviewed shared native targets are `EvolutionViewController.drawFrame` (display then join-link), `LoadWorldUI.optionsButton:` / `windowInfoChanged:` (LAN then export), `GameView.didBecomeActive` (Moyai selection then JarlPenguin music) and `GameView.didEnterBackground` (Moyai LAN then JarlPenguin music). Each wrapper calls its predecessor. `audiofix` loads between the `lan` and `drawfix` positions, so it updates its background flag before calling the earlier wrappers.
+The reviewed shared native targets are `EvolutionViewController.drawFrame` (display then join-link), `LoadWorldUI.optionsButton:` (LAN then export), `LoadWorldUI.windowInfoChanged:` (compact menu, LAN, export), `GameView.didBecomeActive` (Moyai selection then JarlPenguin music) and `GameView.didEnterBackground` (Moyai LAN then JarlPenguin music). Each wrapper calls its predecessor. Installing the compact menu first covers LAN's direct relayout when opening Options. `audiofix` loads between the `lan` and `drawfix` positions, so it updates its background flag before calling the earlier wrappers.
 
 `webview-insets=jarlpenguin` and `welcome=jarlpenguin` edit separate parts of `BlockheadsWebView.onCreate`. The patcher checks both edits against the same smali and rejects overlaps. Other duplicate hook claims and load cycles fail. Review registration-table parsing and the chain list on every upstream sync. The report reflects declared or recognized targets; verify actual method encodings, previous calls and field access separately for each port.
 
