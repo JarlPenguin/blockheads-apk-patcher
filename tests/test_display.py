@@ -19,38 +19,67 @@ MATH_TEST = r'''
 #include "integration/display/window.c.inc"
 #include "integration/display/scale.c.inc"
 
-_Static_assert(sizeof(Window) == 9 * sizeof(int), "Window must hold 9 ints");
+_Static_assert(sizeof(Window) == 10 * sizeof(int), "Window must hold 10 ints");
 
 static void check(const char *name, float got, float want) {
-    if (fabsf(got - want) > 1e-5f) {
+    if (!isfinite(got) || fabsf(got - want) > 1e-5f) {
         fprintf(stderr, "%s: got %.7f, expected %.7f\n", name, got, want);
         exit(1);
     }
 }
 
-static float calc(int swpx, int swdp) {
-    Window w = {.swpx = swpx, .swdp = swdp};
-    jp_scale = 0.0f;
+static void reset(void) { jp_scale = 0.0f; jp_density_dpi = 0; }
+
+static float calc(int swpx, int swdp, int real_dpi) {
+    Window w = {.swpx = swpx, .swdp = swdp, .real_dpi = real_dpi};
+    reset();
     return scale_for(&w);
 }
 
 int main(void) {
-    check("phone_1080", calc(1080, 411), 1080.0f / 411.0f);
-    check("cache_valid", jp_display_scale(1440, 480), 1080.0f / 411.0f);
-    check("cache_invalid", jp_display_scale(0, 0), 1080.0f / 411.0f);
-    jp_scale = 0.0f;
-    check("zero", jp_display_scale(0, 0), 1.0f);
-    check("neg", jp_display_scale(-1, 411), 1.0f);
-    check("zero_dp", jp_display_scale(1080, 0), 1.0f);
-    check("recover", jp_display_scale(1440, 480), 1440.0f / 414.0f);
-    check("keep_recovered", jp_display_scale(1080, 411), 1440.0f / 414.0f);
-    check("limit_414", calc(1440, 480), 1440.0f / 414.0f);
-    check("exact_414", calc(1080, 414), 1080.0f / 414.0f);
-    check("below_tablet", calc(1199, 599), 1199.0f / 414.0f);
-    check("tablet_600", calc(1200, 600), 2.0f);
-    check("clamp_min", calc(800, 1066), 1.0f);
-    check("clamp_max", calc(1800, 514), 4.0f);
-    check("no_320x480", calc(480, 240), 2.0f);
+    /* Refresh only on full DisplayMetrics.densityDpi change (1080px: 420 -> 480 -> 420). */
+    reset();
+    check("init_invalid_zero", jp_display_scale(0, 0, 0), 1.0f);
+    check("init_invalid_dpi", jp_display_scale(1080, 411, 0), 1.0f);
+    check("init_invalid_neg", jp_display_scale(-1, 411, 420), 1.0f);
+    check("dpi_420", jp_display_scale(1080, 411, 420), 1080.0f / 411.0f);
+    check("same_dpi_new_dims", jp_display_scale(1440, 480, 420), 1080.0f / 411.0f);
+    check("invalid_after_valid", jp_display_scale(0, 0, 480), 1080.0f / 411.0f);
+    check("invalid_dp_new_dpi", jp_display_scale(1080, 0, 480), 1080.0f / 411.0f);
+    check("invalid_dpi_after_valid", jp_display_scale(1080, 360, -1), 1080.0f / 411.0f);
+    check("dpi_480", jp_display_scale(1080, 360, 480), 3.0f);
+    check("dpi_420_again", jp_display_scale(1080, 411, 420), 1080.0f / 411.0f);
+
+    /* Synthetic portrait pane inside a landscape physical display keeps real display scale. */
+    reset();
+    Window pane = {.w = 600, .h = 1080, .orientation = 1, .top = 80, .sides = 12, .bottom = 24,
+                   .dpi = 480, .swpx = 1080, .swdp = 411, .real_dpi = 420};
+    check("portrait_pane_in_landscape", scale_for(&pane), 1080.0f / 411.0f);
+    pane.w = 2400; pane.h = 900; pane.orientation = 3; pane.top = 0; pane.sides = 48;
+    check("pane_resize_rotate_cutout", scale_for(&pane), 1080.0f / 411.0f);
+
+    /* Phone <=414 short-edge cap, including high-resolution phones above 4.0x. */
+    check("phone_414_limit", calc(1440, 480, 480), 1440.0f / 414.0f);
+    check("phone_exact_414", calc(1080, 414, 420), 1080.0f / 414.0f);
+    check("below_tablet_599", calc(1199, 599, 320), 1199.0f / 414.0f);
+    check("phone_1656", calc(1656, 414, 640), 4.0f);
+    check("phone_1660", calc(1660, 415, 640), 1660.0f / 414.0f);
+    check("phone_1800", calc(1800, 450, 640), 1800.0f / 414.0f);
+    check("phone_1800_low_dp", calc(1800, 300, 960), 1800.0f / 414.0f);
+    check("phone_small_high_scale", calc(1200, 240, 800), 4.0f);
+    for (int pixels = 1656; pixels < 2400; pixels++) {
+        if (pixels / calc(pixels, pixels / 4, 640) >= 415.0f) {
+            fprintf(stderr, "portrait phone reached the tablet layout at %d px\n", pixels);
+            exit(1);
+        }
+    }
+    check("no_320x480", calc(480, 240, 320), 2.0f);
+
+    /* Tablets keep the normal [1.0, 4.0] clamp with no 414 cap. */
+    check("tablet_600", calc(1200, 600, 320), 2.0f);
+    check("tablet_high_dp", calc(1600, 800, 320), 2.0f);
+    check("tablet_clamp_min", calc(800, 1066, 120), 1.0f);
+    check("tablet_clamp_max", calc(3000, 600, 800), 4.0f);
     return 0;
 }
 '''
@@ -64,8 +93,7 @@ class DisplayTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('cc'), 'host C compiler unavailable')
     def test_scale_math_and_window_size(self):
-        src = self.root / 'scale_test.c'
-        exe = self.root / 'scale_test'
+        src, exe = self.root / 'scale_test.c', self.root / 'scale_test'
         src.write_text(MATH_TEST, encoding='utf-8')
         subprocess.run(['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-I', profile.PATCHES, src, '-lm', '-o', exe], check=True)
         subprocess.run([exe], check=True, timeout=10)
@@ -94,7 +122,7 @@ class DisplayTests(unittest.TestCase):
                 self.assertEqual(diff.read_bytes(), (profile.PATCHES / 'game.patch').read_bytes())
                 self.assertIn(b'jp_display_scale', generated.read_bytes())
                 self.assertNotIn(b'320 x 480', generated.read_bytes())
-                self.assertIn(b'getRealMetrics', screen)
+                self.assertIn(b'dm.densityDpi};', screen)
             elif choice == 'moyai':
                 self.assertEqual(sources[0], profile.PATCHES / 'display.c')
                 state = (diff.read_bytes(), screen, [p.read_bytes() for p in sources])
@@ -103,7 +131,6 @@ class DisplayTests(unittest.TestCase):
             else:
                 self.assertNotIn('display', [p.stem for p in sources])
                 self.assertNotIn(b'getRealMetrics', screen)
-
         for enabled, mode, error in ((set(), 'jarlpenguin', 'Inconsistent'), ({'display'}, 'stock', 'Inconsistent'),
                                      ({'display'}, 'bogus', 'Unknown display provider')):
             with self.assertRaisesRegex(ValueError, error):

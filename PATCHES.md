@@ -93,7 +93,9 @@ Each build writes this JSON to `<build>/selected/selection.json`. It lists provi
 
 Both presets use `display=moyai`. Moyai adjusts the scale to try to fit at least 320 × 480 points. `--provider display=jarlpenguin` uses the [full display's short edge](patches/jarlpenguin/display/scale.h) in pixels divided by its width in whole dp. It keeps that scale when a split-screen divider moves. The game still sees the current window's exact pixels and cutout margins. Small panes can clip controls.
 
-The port privately classifies displays from 600 dp as tablets. Phones get a 414-point short-edge limit before the original 1–4× scale clamp. The scale is cached at the first valid measurement. The global UIKit tablet flag stays unset so Android keeps its ordinary photo picker.
+The port privately classifies displays from 600 dp as tablets. On phones it limits the short edge to about 414 game points, below the game's 415-point threshold. This keeps the inventory at the bottom in portrait, even when it takes more than 4× scaling. Landscape can use the right edge. The global UIKit tablet flag stays unset so Android keeps its ordinary photo picker.
+
+The first valid measurement sets the scale. A change in the full display's `densityDpi` refreshes it. Resizing the pane, rotating or changing the cutout insets alone leaves the scale unchanged. A different physical resolution at the same density also keeps the previous scale until restart.
 
 The [adapter](patching/display.py) changes only generated copies of `Screen.java` and `display.c`. Both choices use Moyai's window flags, orientation handling, framebuffer repair and single `libdisplay.so` at the same loader position. `--disable display` removes that entire set, including the activity and dialog edits.
 
