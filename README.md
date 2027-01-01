@@ -1,6 +1,6 @@
 # The Blockheads 1.7.6 for today's Android phones
 
-A patcher for **your own copy** of The Blockheads 1.7.6 for Android. It produces an APK that also installs on phones that only run 64-bit apps (the Pixel 7 and later, for example), fills the whole screen, fixes old bugs, brings back local network games, and lets you export your worlds.
+A patcher for **your own copy** of The Blockheads 1.7.6 for Android. It produces an APK that also installs on phones that only run 64-bit apps (the Pixel 7 and later, for example), fills the whole screen, runs at up to 120 frames per second, fixes old bugs, drops the adverts and trackers, brings back local network games, and lets you export your worlds.
 
 Most of the code and text here was written with an AI assistant (Claude). A person decides what goes in.
 
@@ -33,6 +33,14 @@ The game was only ever released as 32-bit ARM code, and its source is not public
 | Runs only 64-bit apps | The same code, translated to 64-bit while it runs |
 
 No other app is needed, and nothing is downloaded when it starts.
+
+### Up to 120 frames per second
+
+The game drew 30 frames a second. Now it follows the screen, up to 120, if the phone keeps up. What you do online goes out with the next frame instead of waiting for a timer. Game speed, saving, and how often moving things are sent stay as they were.
+
+### No adverts or trackers
+
+The game's advert and analytics services no longer start, so it doesn't ask for consent either. Their code is still inside the APK, unused.
 
 ### Export a world
 
@@ -79,7 +87,7 @@ The build gives the same files every time: two builds in different folders on th
 
 ## What each patch changes
 
-Nothing here touches licence checks, ads or the time crystal shop. One change removes the prompt to pay for server time, a service that has closed.
+Nothing here touches licence checks or the time crystal shop, and no time crystals are given away. One change removes the prompt to pay for server time, a service that has closed.
 
 **New code**
 
@@ -95,8 +103,10 @@ Nothing here touches licence checks, ads or the time crystal shop. One change re
 | File | What it does |
 |---|---|
 | `display.c`, `export/moyai/Screen.java` | Every phone was drawn as an old iPhone: wrong resolution, a black strip next to the camera, sideways if opened lying flat. Now the game fills the screen, follows the phone's rotation, and keeps its buttons clear of the camera |
+| `frames.c`, `export/moyai/Screen.java` | The screen sets the pace instead of a timer at 30 a second. The network is read before each frame and sent right after it. While you choose a photo, the game keeps answering the server |
+| `export/moyai/Stay.java` | Choosing a photo for a painting got you thrown out of online worlds: Android leaves an app nobody sees without network after five seconds. A notification keeps it connected meanwhile, for five minutes at most |
 | `lan.c`, `export/moyai/Lan.java` | Hosting and joining on the local network. The buttons were missing, worlds were not found, and hosting stopped as soon as the welcome page opened |
-| `fixes.c` | Music that did not come back after leaving the game; rain and wind that went on after leaving a world; join links lost if the game was closed, and broken in e-mails; signs that turned to capitals; letters and line breaks lost in welcome messages; black pictures in the paint mixer; "Privacy Setting Changed" after unrelated messages; menus that closed when you came back to the game. It also removes the MORE GAMES button |
+| `fixes.c` | Music that did not come back after leaving the game; rain and wind that went on after leaving a world; join links lost if the game was closed, and broken in e-mails; signs that turned to capitals; letters and line breaks lost in welcome messages; black pictures in the paint mixer; "Privacy Setting Changed" after unrelated messages; menus that closed when you came back to the game. Paintings with a picture were compressed again, three times over, each time the chest or the pockets they were in changed: now once. It also stops the adverts and trackers, and removes the MORE GAMES button |
 | `drawfix.c` | Crash when entering a world on the Android emulator, from a pointer to freed memory |
 | `exportworld.c` | The export button |
 | `objc.h` | What they share: finding and replacing the game's methods |
@@ -105,6 +115,7 @@ Nothing here touches licence checks, ads or the time crystal shop. One change re
 
 - Leaving the game and coming back, also while it loads, no longer freezes or breaks it.
 - Less work, and less battery, while the game is in the background.
+- The screens, services and receivers of the advert companies are gone from the manifest.
 - Changing Android's display size, or the window's, no longer closes it.
 - The server's welcome page fills the screen too.
 - The exporter's screen, its entry in the icon's menu, and a round icon.
@@ -113,13 +124,14 @@ Nothing here touches licence checks, ads or the time crystal shop. One change re
 
 - Fonts: reads the font list of recent Android versions. Without this the game closed when entering a world.
 - Audio: polls less often while paused.
+- Settings: when they could not be read back after saving them, the game tried again without end, and could freeze. Now it tries once, and again the next time something is saved.
 - HTTPS: uses TLS 1.2, since today's servers refuse 1.0.
 - Server list: asks `theblockheads.me`, a community service, instead of `cloud.theblockheads.net`, which no longer exists. **That service sees your IP address and what you search for.**
 - No "LOW WORLD CREDIT!" message: servers were paid by the day, and that service has closed.
 
 ## Tested
 
-In December 2026, on the Android 17 emulator (x86_64, so through the translator):
+In December 2026 and January 2027, on the Android 17 emulator (x86_64, so through the translator):
 
 | What | Result |
 |---|---|
@@ -129,6 +141,11 @@ In December 2026, on the Android 17 emulator (x86_64, so through the translator)
 | Screen off and on; changing the display size and the resolution with the game open | Right size at once |
 | Local network: finding other worlds, hosting one, stopping when you leave | Works, with a simulated second device |
 | Join links with the game closed and open; the text of the e-mail invitation | Works |
+| Frames per second, with the screen at 120 Hz | At best 117 to 120 in the menu, 105 to 120 in a world and 90 to 120 online. Later the same day the same APK gave 57 to 70: it depends on how fast the computer, or the phone, is |
+| Walking speed at 60 and at 120 | The same |
+| Moving a painting in a chest that holds four large ones | 18 to 21 ms, 58 to 65 before |
+| Choosing a photo online, 40 seconds in the gallery, and making the painting | Still connected; before, out after 8 to 14 seconds |
+| A wall of 70 large paintings online | Loads in about 3 seconds |
 | Signs, welcome message and its editor, privacy message, creating and leaving a world | Works |
 
 An earlier version of this project passed longer tests: 20 times into a world and out, 12 minutes of random touches, and the game's own 32-bit code on Android 11. The files in `patches/` have been rewritten since, and **those tests have not been repeated**.
@@ -138,15 +155,16 @@ Not tested with this version: real phones, 32-bit phones, two real devices on th
 ## Known limits
 
 - Mostly tested on emulators. Real phones are where problems are most likely to show up: please open an issue with the model and the Android version.
-- One player reports that the game freezes after a while on a Galaxy S24 Plus. The cause is not known yet.
+- One player reports that the game freezes after a while on a Galaxy S24 Plus. The retries when saving settings, now gone, could be the cause, but nobody has confirmed it.
 - The game never checked the certificate of the servers it talks to over HTTPS, and it still doesn't.
-- The game's old advertising and analytics libraries are still inside, as in the original.
+- Play Games achievements don't work: Google only accepts the game signed by its publisher.
+- As in the original, the settings are saved when you leave the game with Home, not if it is closed by force.
 - Pressing Home between the end of loading and the main menu closes the game. The original does that on purpose.
 - On the arm64 Android emulator the code is translated twice, and the emulator itself can close after a while.
 
 ## Development
 
-`python tests/run.py` tests the exporter's reader and the screen's measures (run `fetch_deps.py` first). The translator's self-test is `bhtest`, built next to the libraries in `build/arm64-v8a`: copy it to the device with `build/guest/libguesttest.so` and run `./bhtest <folder>`.
+`python tests/run.py` tests the exporter's reader, the welcome message's text and how compressed data is told apart (run `fetch_deps.py` first). The translator's self-test is `bhtest`, built next to the libraries in `build/arm64-v8a`: copy it to the device with `build/guest/libguesttest.so` and run `./bhtest <folder>`.
 
 ## Licence and credits
 
@@ -160,6 +178,7 @@ Credits:
 
 - The Blockheads: Majic Jungle Software (David Frampton). Android version: Noodlecake Studios, with Apportable's runtime. All rights are theirs, including the short pieces of the game's code that `patches/game.patch` and `build.py` quote to know what to change. This licence doesn't cover them.
 - [JarlPenguin](https://github.com/JarlPenguin/blockheads-android-patches) found and documented many of these bugs first, for version 1.7.5, and earlier versions of this project used those fixes. The ones here were written again for this project and their code is not included.
+- [Blockheads-Club](https://github.com/Blockheads-Club/blockheads-patcher), [juanmuscaria](https://github.com/juanmuscaria/blockheads-patch) and [Harkavya](https://github.com/Harkavya/reviveheads) also describe bugs of the game in their projects, and pointed at some of those fixed here. None of their code is included.
 - Downloaded when you build, not included: [dynarmic](https://github.com/Vita3K/dynarmic) (0BSD), with biscuit, fmt, mcl, oaknut, robin-map, Zycore and Zydis (MIT) and Xbyak (BSD 3-Clause); [Boost](https://www.boost.org) (BSL-1.0); Android's C library and linker (BSD and Apache 2.0); [Apktool](https://apktool.org) (Apache 2.0); the Android NDK and SDK tools, under Google's terms. `patches/dynarmic.patch` changes dynarmic and quotes parts of it.
 
 If you own the rights to the game and want this taken down, open an issue and it will be.
