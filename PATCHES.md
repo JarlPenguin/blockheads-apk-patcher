@@ -89,6 +89,14 @@ Each build writes this JSON to `<build>/selected/selection.json`. It lists provi
 
 `candidate` is an **experimental baseline**. It keeps `paused-audio`, `audio-wait` and `run-loop` at stock and requires Moyai's `server-directory`, `more-games`, `tls`, `world-credit`, `fonts`, `export` and `drawfix`. Everything else starts at the full control setting. For experiments outside those constraints use `split`. **Restore the full control** with `--profile split` and no `--provider` or `--disable` options.
 
+### Display scale
+
+Both presets use `display=moyai`. Moyai adjusts the scale to try to fit at least 320 × 480 points. `--provider display=jarlpenguin` uses the [full display's short edge](patches/jarlpenguin/display/scale.h) in pixels divided by its width in whole dp. It keeps that scale when a split-screen divider moves. The game still sees the current window's exact pixels and cutout margins. Small panes can clip controls.
+
+The port privately classifies displays from 600 dp as tablets. Phones get a 414-point short-edge limit before the original 1–4× scale clamp. The scale is cached at the first valid measurement. The global UIKit tablet flag stays unset so Android keeps its ordinary photo picker.
+
+The [adapter](patching/display.py) changes only generated copies of `Screen.java` and `display.c`. Both choices use Moyai's window flags, orientation handling, framebuffer repair and single `libdisplay.so` at the same loader position. `--disable display` removes that entire set, including the activity and dialog edits.
+
 ### Launch artwork
 
 `--provider splash=jarlpenguin` selects [dynamic splash artwork](patches/jarlpenguin/splash/) independently of gameplay scale. Stock starts with `Default-568h@2x.png`. The port prefers landscape iPad artwork in landscape. In portrait it uses iPad art from a configured smallest width of 600 dp and phone art below that. Above 160 dpi it prefers the high-resolution variant.

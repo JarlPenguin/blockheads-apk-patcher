@@ -35,6 +35,8 @@ composed-character ranges. The sign port's licence and dependencies apply.
 
 ## Display and launch artwork
 
+`display=jarlpenguin`: [scale calculation](../jarlpenguin/display/scale.h) adapted from JarlPenguin's [ensure_geometry at df26de9](https://github.com/JarlPenguin/blockheads-android-patches/blob/df26de96f19bb4cde4cf83e6aff86761b0be50e8/dpi-fix/jni/dpifix.c#L322) and [full-display measurements](https://github.com/JarlPenguin/blockheads-android-patches/blob/df26de96f19bb4cde4cf83e6aff86761b0be50e8/display-fix.patch#L45), Copyright (C) 2026 JarlPenguin and contributors, [GPL-3.0-only](../jarlpenguin/LICENSE). The [adapter fragments](display/) extend Moyai's `Screen.measure()` array and `Window` in build copies. The scale code receives the display measurements directly. Omitted the global `TABLET` setting, environment variables, extra display hooks and rotation library. Moyai's terms and notice above apply to its code. Local LLM-assisted adaptation on 2027-01-01. Combined distribution remains unreviewed.
+
 `splash=jarlpenguin`: Copyright (C) 2026 JarlPenguin and contributors, [GPL-3.0-only](../jarlpenguin/LICENSE). [Source: display-fix.patch at df26de9](https://github.com/JarlPenguin/blockheads-android-patches/blob/df26de96f19bb4cde4cf83e6aff86761b0be50e8/display-fix.patch#L829). The [checked smali edits](../jarlpenguin/splash/) retain the selector, drawing helper, view cleanup and `reselect()` with a 1.7.6 activity anchor. They omit the sensor listener, natural orientation and rotation changes. Adapted with LLM assistance on 2027-01-01. Smali context and launch images belong to the game; the patch uses existing assets. Combined distribution remains unreviewed.
 
 ## New camera repairs for 1.7.6

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import binary, edits, native, profile
+from . import binary, display as display_adapter, edits, native, profile
 from .edits import Edit, Resource
 
 
@@ -59,6 +59,7 @@ WELCOME = profile.PATCHES / 'jarlpenguin/welcome'
 WEBVIEW = 'smali_classes3/com/noodlecake/noodlewebview/BlockheadsWebView'
 WEBVIEW_INSETS = profile.PATCHES / 'jarlpenguin/webview-insets'
 WEBVIEW_ORIENTATION = profile.PATCHES / 'jarlpenguin/webview-orientation'
+DISPLAY = Provider('display', 'jarlpenguin', headers=display_adapter.INPUTS)
 PROVIDERS = (
     Provider('camera-save', 'jarlpenguin',
              arm_words=(('libApplication.so', profile.PATCHES / 'jarlpenguin/camera-save/armv7.txt'),),
@@ -70,6 +71,7 @@ PROVIDERS = (
                               CAMERA_PERMISSION / f'{part}.after.txt')
                          for part in ('callback', 'request')),
              hooks=('NoodlePermissionGranter.grantPermission(Landroid/app/Activity;ILjava/lang/String;)V',)),
+    DISPLAY,
     Provider('email', 'jarlpenguin', library='mailinvitefix',
              sources=(profile.PATCHES / 'jarlpenguin/email/mailinvitefix.c',),
              cflags=('-Wall',), ldlibs=('-llog', '-ldl'),
@@ -192,7 +194,7 @@ KEEP = {'server-directory', 'more-games', 'tls', 'world-credit', 'fonts', 'expor
 # The two onCreate edits touch separate smali instructions, checked by edits.apply.
 # New chains require an explicit source review.
 CHAINS = {
-    'EvolutionViewController.drawFrame': ['display=moyai', 'join-link=moyai'],
+    'EvolutionViewController.drawFrame': ['display=moyai', 'display=jarlpenguin', 'join-link=moyai'],
     'LoadWorldUI.optionsButton:': ['lan=moyai', 'export=moyai'],
     'LoadWorldUI.windowInfoChanged:': ['lan=moyai', 'export=moyai'],
     'GameView.didBecomeActive': ['selection=moyai', 'music=jarlpenguin'],
@@ -255,6 +257,11 @@ def load_order(enabled, modules):
     return ordered
 
 
+def upstream_features(choices):
+    # The scale adapter needs the entire display scaffold, including the smali.
+    return {f for f, p in choices.items() if p == 'moyai' or (f, p) == (DISPLAY.feature, DISPLAY.name)}
+
+
 @dataclass
 class Selection:
     preset: str
@@ -265,7 +272,7 @@ class Selection:
 
     @property
     def enabled(self):
-        return {f for f, p in self.providers.items() if p == 'moyai'}
+        return upstream_features(self.providers)
 
     def report(self):
         return json.dumps({
@@ -278,6 +285,7 @@ class Selection:
             'core': ['translator', 'Screen.start', 'Screen.fixes'],
             'modules': {m.feature: {
                 'library': m.library, 'requires': m.requires, 'conflicts': m.conflicts,
+                **({'adapts': 'display'} if m == DISPLAY else {}),
                 'initialization': m.initialization, 'before': m.before, 'after': m.after,
                 'inputs': [p.relative_to(profile.ROOT).as_posix() for p in m.inputs()],
                 'targets': ([e.target for e in (*m.edits, *m.resources)]
@@ -326,29 +334,34 @@ def resolve(preset='split', disable=(), overrides=()):
         m = matches[0]
         if set(m.requires) - selected or set(m.conflicts) & selected:
             raise ValueError(f'Unsatisfied requirements or conflicts for {feature}={name}')
+        if feature == 'display' and m != DISPLAY:
+            raise ValueError(f'Invalid display adapter: {name}')
         if (bool(m.library) != bool(m.sources) or bool(m.library) != bool(m.initialization)
                 or set(m.initialization) - {'constructor', 'JNI_OnLoad'}
                 or (not m.library and (m.after or m.before or m.jni))):
             raise ValueError(f'Incomplete native provider: {feature}')
-        if not (m.library or m.edits or m.resources or m.arm_words) or any(p.suffix != '.c' for p in m.sources):
+        if (not (m.library or m.edits or m.resources or m.arm_words or m == DISPLAY)
+                or any(p.suffix != '.c' for p in m.sources)):
             raise ValueError(f'Missing implementation or non-C input: {feature}')
         for path in m.inputs():
             if not path.is_file():
                 raise ValueError(f'Missing provider input: {path}')
         modules.append(m)
     edits.validate(modules)
-    enabled = {f for f, p in choices.items() if p == 'moyai'}
+    enabled = upstream_features(choices)
     order = load_order(enabled, modules)
     hooks = {}
     parts = native.split(native.ORIGINAL.read_bytes())
     for feature in ('display', *native.FEATURES, 'lan', 'drawfix', 'export', 'back-button'):
         if feature in enabled:
+            owner = choices[feature]
             for target in upstream_hooks(feature, parts):
-                hooks.setdefault(target, []).append(f'{feature}=moyai')
+                hooks.setdefault(target, []).append(f'{feature}={owner}')
     for module in modules:
         for target in module.hooks:
             hooks.setdefault(target, []).append(f'{module.feature}={module.name}')
     for target, owners in hooks.items():
-        if len(owners) > 1 and owners != CHAINS.get(target):
+        expected = [o for o in CHAINS.get(target, ()) if o in selected]
+        if len(owners) > 1 and owners != expected:
             raise ValueError(f'Conflicting hooks for {target}: {owners}')
     return Selection(preset, choices, modules, order, hooks)

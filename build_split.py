@@ -375,14 +375,15 @@ def main():
     selected = args.build / 'selected'
     selected.mkdir(exist_ok=True)
     if args.profile == 'upstream':
-        for name in ('fixes.c', 'game.patch', 'Screen.java'):
+        for name in ('display.c', 'fixes.c', 'game.patch', 'Screen.java'):
             (selected / name).unlink(missing_ok=True)
         patch = HERE / 'patches/game.patch'
         sources = sorted((HERE / 'patches').glob('*.c'))
         java = sorted((HERE / 'export').rglob('*.java'))
     else:
         try:
-            patch, sources, java = profile.prepare(args.build, enabled, selection.libraries)
+            patch, sources, java = profile.prepare(args.build, enabled, selection.libraries,
+                                                   display=selection.providers['display'])
         except (ValueError, OSError) as exc:
             p.error(str(exc))
     for module in selection.modules:

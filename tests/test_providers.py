@@ -33,7 +33,8 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(plan.libraries, list(profile.LIBRARIES))
             self.assertNotIn('fixture', plan.report())
             selected = {f'{f}={p}' for f, p in plan.providers.items()}
-            active = {k: v for k, v in providers.CHAINS.items() if all(o in selected for o in v)}
+            active = {k: owners for k, v in providers.CHAINS.items()
+                      if len(owners := [o for o in v if o in selected]) > 1}
             self.assertEqual(len(active), 3)
             self.assertEqual({k: v for k, v in plan.hooks.items() if len(v) > 1}, active)
         plan = providers.resolve('candidate')
@@ -117,7 +118,7 @@ class ProviderTests(unittest.TestCase):
                  'SplashScreen.show(Landroid/widget/FrameLayout;)V',
                  'VerdeActivity.onConfigurationChanged(Landroid/content/res/Configuration;)V')
         for preset in ('split', 'candidate'):
-            for display, storage in itertools.product(('moyai', 'stock'), ('stock', 'jarlpenguin')):
+            for display, storage in itertools.product(('moyai', 'jarlpenguin', 'stock'), ('stock', 'jarlpenguin')):
                 opts = [f'display={display}', f'storage={storage}']
                 base = providers.resolve(preset, overrides=opts)
                 plan = providers.resolve(preset, overrides=[*opts, 'splash=jarlpenguin'])
@@ -136,12 +137,12 @@ class ProviderTests(unittest.TestCase):
         splash_target = 'smali/com/apportable/app/SplashScreen.smali'
         splash_anchor = (providers.SPLASH / 'activity.before.txt').read_text(encoding='utf-8')
         for display, back, storage in itertools.product(
-                ('moyai', 'stock'), ('moyai', 'stock', 'fixture'), ('stock', 'jarlpenguin')):
+                ('moyai', 'jarlpenguin', 'stock'), ('moyai', 'stock', 'fixture'), ('stock', 'jarlpenguin')):
             with self.subTest(display=display, back=back, storage=storage):
                 plan = providers.resolve(
                     overrides=[f'display={display}', f'back-button={back}', f'storage={storage}',
                                'splash=jarlpenguin'])
-                diff, _, _ = profile.prepare(self.root, plan.enabled, plan.libraries)
+                diff, _, _ = profile.prepare(self.root, plan.enabled, plan.libraries, display=display)
                 tree = self.root / f'splash-{display}-{back}-{storage}'
                 target = tree / activity_target
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -163,7 +164,7 @@ class ProviderTests(unittest.TestCase):
                 edits.apply(tree, plan.modules)
                 result = target.read_text(encoding='utf-8')
                 self.assertIn('SplashScreen;->reselect()V', result)
-                self.assertEqual('Screen;->height()I' in result, display == 'moyai')
+                self.assertEqual('Screen;->height()I' in result, display != 'stock')
                 self.assertEqual('BackFixture;->press' in result, back == 'fixture')
                 self.assertEqual('mPermissionRequestAttempted' in result, storage == 'jarlpenguin')
                 self.assertIn('sImageView', (tree / splash_target).read_text(encoding='utf-8'))
@@ -490,6 +491,58 @@ class ProviderTests(unittest.TestCase):
             with self.subTest(hook=hook, opts=opts), patch.object(providers, 'PROVIDERS', entries):
                 with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
                     providers.resolve(overrides=opts)
+
+    def test_display_adapter_interactions_and_validation(self):
+        draw_frame = 'EvolutionViewController.drawFrame'
+        for preset, link in itertools.product(('split', 'candidate'), ('moyai', 'jarlpenguin', 'stock')):
+            base = providers.resolve(preset, overrides=[f'join-link={link}'])
+            opts = ['display=jarlpenguin', f'join-link={link}']
+            with self.subTest(preset=preset, link=link):
+                plan = providers.resolve(preset, overrides=opts)
+                self.assertEqual(plan, providers.resolve(preset, overrides=opts[::-1]))
+                self.assertEqual(plan.providers['display'], 'jarlpenguin')
+                self.assertIn('display', plan.enabled)
+                self.assertEqual(plan.libraries, base.libraries)
+                self.assertEqual(plan.hooks[draw_frame],
+                                 ['display=jarlpenguin', 'join-link=moyai'] if link == 'moyai'
+                                 else ['display=jarlpenguin'])
+                for hook, owners in plan.hooks.items():
+                    if hook != draw_frame and 'display=moyai' in base.hooks.get(hook, []):
+                        self.assertEqual(owners, ['display=jarlpenguin'])
+                self.assertNotIn('display', json.loads(plan.report())['omitted_upstream'])
+                self.assertEqual(json.loads(plan.report())['modules']['display']['adapts'], 'display')
+
+        for hook, opts in ((draw_frame, [BACK, 'display=jarlpenguin']),
+                           (draw_frame, [BACK, 'display=jarlpenguin', 'join-link=moyai']),
+                           ('UIScreenMode.scale', [BACK, 'display=jarlpenguin'])):
+            extra = replace(FIXTURE, hooks=(hook,))
+            entries = tuple(extra if p == FIXTURE else p for p in providers.PROVIDERS)
+            with patch.object(providers, 'PROVIDERS', entries):
+                with self.assertRaisesRegex(ValueError, 'Conflicting hooks'):
+                    providers.resolve(overrides=opts)
+
+        adapter = providers.DISPLAY
+        for mutated in (replace(adapter, headers=()),
+                        replace(adapter, library='display'),
+                        replace(adapter, hooks=('UIScreenMode.scale',)),
+                        replace(adapter, headers=(self.root / 'missing.h',))):
+            entries = tuple(mutated if p == adapter else p for p in providers.PROVIDERS)
+            with patch.object(providers, 'PROVIDERS', entries):
+                with self.assertRaises(ValueError):
+                    providers.resolve(overrides=['display=jarlpenguin'])
+        with patch.object(providers, 'PROVIDERS', (*providers.PROVIDERS, adapter)):
+            with self.assertRaisesRegex(ValueError, 'Unknown or duplicate provider'):
+                providers.resolve(overrides=['display=jarlpenguin'])
+
+        def cli(*options):
+            return subprocess.run([sys.executable, '-B', build.__file__, *options],
+                                  cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(cli('--show-selection', '--provider', 'display=jarlpenguin').stdout,
+                         providers.resolve(overrides=['display=jarlpenguin']).report())
+        for flags in (['--profile', 'upstream', '--provider', 'display=jarlpenguin'],
+                      ['--disable', 'display', '--provider', 'display=jarlpenguin'],
+                      ['--provider', 'display=jarlpenguin', '--provider', 'display=moyai']):
+            self.assertEqual(cli('--build', str(self.root), *flags).returncode, 2)
 
     def test_jni_ownership(self):
         method = ('fixture/BackFixture', 'ready', [], 'Z')

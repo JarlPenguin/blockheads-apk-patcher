@@ -1,7 +1,7 @@
 """Select upstream features across the decoded APK, ARM libraries and Java loader."""
 from pathlib import Path
 
-from . import binary, native, smali
+from . import binary, display as display_adapter, native, smali
 
 ROOT = Path(__file__).resolve().parents[1]
 PATCHES = ROOT / 'patches'
@@ -61,12 +61,23 @@ def java_sources(enabled, screen):
     return sorted(java, key=lambda p: p.name)
 
 
-def prepare(build, enabled, order=None):
+def prepare(build, enabled, order=None, display=None):
     """Return the patch, native sources and Java sources for this build only."""
     unknown = enabled.difference(FEATURES)
     if unknown:
         raise ValueError(f'Unknown features: {sorted(unknown)}')
+    if display is None:
+        display = 'moyai' if 'display' in enabled else 'stock'
+    elif display not in ('moyai', 'jarlpenguin', 'stock'):
+        raise ValueError(f'Unknown display provider: {display}')
+    elif (display == 'stock') == ('display' in enabled):
+        raise ValueError(f'Inconsistent display selection: {display}')
     verify()
+    java_source = screen_source(enabled, order)
+    display_bytes = None
+    if display == 'jarlpenguin':
+        display_bytes = display_adapter.adapt_c((PATCHES / 'display.c').read_bytes())
+        java_source = display_adapter.adapt_java(java_source)
     generated = build / 'selected'
     generated.mkdir(parents=True, exist_ok=True)
     patch = generated / 'game.patch'
@@ -77,7 +88,15 @@ def prepare(build, enabled, order=None):
         fixes.write_bytes(native.compose(enabled))
     else:
         fixes.unlink(missing_ok=True)
-    sources = [fixes if name == 'fixes' else PATCHES / f'{name}.c' for name in selected]
+    adapted_display = generated / 'display.c'
+    if display_bytes is not None:
+        adapted_display.write_bytes(display_bytes)
+    else:
+        adapted_display.unlink(missing_ok=True)
+    overrides = {'fixes': fixes}
+    if display_bytes is not None:
+        overrides['display'] = adapted_display
+    sources = [overrides.get(name, PATCHES / f'{name}.c') for name in selected]
     screen = generated / 'Screen.java'
-    screen.write_bytes(screen_source(enabled, order))
+    screen.write_bytes(java_source)
     return patch, sources, java_sources(enabled, screen)

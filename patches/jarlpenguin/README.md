@@ -11,7 +11,7 @@ for their game-derived context and provenance.
 
 The following independently testable implementations come from
 [JarlPenguin/blockheads-android-patches](https://github.com/JarlPenguin/blockheads-android-patches).
-The [email invitation fix](email/), [16 ms surface wait](gl-wait/), [join link fix](join-link/), [music recovery](music/),
+The [display scale](display/), [email invitation fix](email/), [16 ms surface wait](gl-wait/), [join link fix](join-link/), [music recovery](music/),
 [music looping](music-loop/), [paint mixer](paint/), [world selection fix](selection/), [sign editor](signs/),
 [world-exit sound cleanup](sounds/), [launch artwork](splash/), [startup storage request](storage/),
 [WebView orientation](webview-orientation/) and [welcome message fix](welcome/)
